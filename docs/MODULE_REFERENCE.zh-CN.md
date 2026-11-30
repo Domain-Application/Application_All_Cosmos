@@ -224,7 +224,7 @@ flowchart LR
 | Supplier Lot No. | 批号 | 输入 |
 | Remarks | 自由文字 | 输入 |
 | Container, Trailer | 集装箱号和拖车 | 集装箱由程序填写，拖车从拖车列表选择 |
-| PO No（发货时为 DO No） | 这辆车在 AllcosmosSystem 里的采购订单（收货）或送货单（发货） | 输入；可选。它成为过磅单的第 1 条明细行，并在保存重量时发送到 AllcosmosSystem（[2.8](#28-集成)） |
+| AllCosmos Ref No（发货时为 DO No） | 这辆车在 AllcosmosSystem 里的采购订单 Ref No（收货）或送货单 DO No（发货） | 用 "..." 按钮从 AllCosmos 列表中选择，或输入；可选。在保存重量时发送到 AllcosmosSystem（[2.8](#28-集成)） |
 | Prime Mover（号码、日期/时间、重量） | 牵引车头 | 车上有集装箱时，牵引车头号自动填入 |
 | 1st Weight (kg) | 毛重 | 自动，每四分之一秒从磅秤读取 |
 | Less wastage | 扣减框 | 输入（它**会**从净重中扣除） |
@@ -264,7 +264,7 @@ flowchart LR
 
 ### 过磅单界面（菜单 11、12 和 16，办公室）
 
-同一个界面显示已收货过磅单、发货过磅单或未完成过磅单（菜单 16）。**表头：** Ticket No、Vehicle No、Received Date、Yes/No 和 Flag 框、Supplier、Product、Driver、Tolerant、Transporter、Warehouse、Seal Number From / To、Supplier Lot No、Remarks、Container、Trailer；然后是重量块（第一次和第二次重量，当保存的重量与调整后的重量不同时带星号；牵引车头 1 和 2 的号码、日期/时间和重量；Less wastage、Supplier Wt、Nett (Kg)）；然后是**合计**（Total Received Qty、Total Theoretical Wt、Total Theoretical Variance Wt、Supplier Variance Wt）。**明细表格：** 明细行。**按钮：** **1st Weight** 和 **2nd Weight**（把一个重量取入过磅单）、**1** 和 **2**（牵引车头重量）、**Prime Mover Weighing**（打开车辆主数据）、**Save complete ticket**（仅限未完成过磅单，见 [1.8](#18-如果发生以下情况)），以及库提供的添加、编辑、删除、搜索、打印和导出按钮。在表格下方，如果公司资料里设置了 AllcosmosSystem：显示该过磅单最后一次 AllcosmosSystem 调用的结果（例如 "AllcosmosSystem rawmaterialticketout: OK (...)"）和 **Resend to AllcosmosSystem**（仅限已完成过磅单；询问 "Send ticket ... to AllcosmosSystem again ?" 并显示答复）。**Print** 按钮询问 "Do you want to print ticket : ... ?"，送货单按钮询问 "Do you want to print D/O : ... ?"。见[代码发现 6](#代码发现)：这个界面上的重量按钮可能给不出可靠的重量。
+同一个界面显示已收货过磅单、发货过磅单或未完成过磅单（菜单 16）。**表头：** Ticket No、Vehicle No、Received Date、Yes/No 和 Flag 框、Supplier、Product、Driver、Tolerant、Transporter、Warehouse、Seal Number From / To、Supplier Lot No、Remarks、Container、Trailer；然后是重量块（第一次和第二次重量，当保存的重量与调整后的重量不同时带星号；牵引车头 1 和 2 的号码、日期/时间和重量；Less wastage、Supplier Wt、Nett (Kg)）；然后是**合计**（Total Received Qty、Total Theoretical Wt、Total Theoretical Variance Wt、Supplier Variance Wt）。**明细表格：** 明细行。**按钮：** **1st Weight** 和 **2nd Weight**（把一个重量取入过磅单）、**1** 和 **2**（牵引车头重量）、**Prime Mover Weighing**（打开车辆主数据）、**Save complete ticket**（仅限未完成过磅单，见 [1.8](#18-如果发生以下情况)），以及库提供的添加、编辑、删除、搜索、打印和导出按钮。设置了 AllcosmosSystem（`profile.API_URL` 已填）时，表格下方的状态行显示 Ref No / DO No、料位，以及每次称重的 Accepted / NOT accepted / Not sent，并带有 **Resend to AllCosmos** 按钮（已被接受的过磅单会先询问 "Send it again?"；料位为空的收货过磅单会在发送前提供料位选择列表）。**Print** 按钮询问 "Do you want to print ticket : ... ?"，送货单按钮询问 "Do you want to print D/O : ... ?"。见[代码发现 6](#代码发现)：这个界面上的重量按钮可能给不出可靠的重量。
 
 ### 明细行界面（"wbdata Detail Information"）
 
@@ -281,7 +281,6 @@ flowchart LR
 | Pallet Weight (kg) | 托盘总重 | 输入 |
 | Total Net Theoretical Weight (Kg) | 这一行的理论重量 | 计算得出，见 [1.6](#16-这个数字从哪里来) |
 | DO Qty (Kg) | 供应商送货单上印的重量 | 输入 |
-| Bin Location | 这一行的货物放在哪里 | 输入 |
 
 ### 主数据界面（菜单 2）
 
@@ -302,7 +301,7 @@ flowchart LR
 
 - **Camera Profile**（38）：摄像头列表（库界面）。
 - **Weighbridge Profile**（37）：地磅号、名称、ADAM IP 地址、电脑名称、传感器 1 和传感器 2 的点号，以及两个 ANPR 端口。栏杆和线圈点、双向模式和手动设置的勾选框及其两个按钮在对话框里，但是隐藏的。
-- **Company Profile**（35）：公司代码、地址行、重量服务器电脑名称、输出文本文件名、**Update Company No**；**AllcosmosSystem** 组：API URL、Username、Password 和 **Site**（Keluli 或 Suasa）。
+- **Company Profile**（35）：公司代码、地址行、重量服务器电脑名称、输出文本文件名、**Update Company No**。AllcosmosSystem 连接（`API_URL`、`API_USER`、`API_PASSWORD`）存放在 `profile`（sql/001），没有界面，用 SQL 填写。相关界面：**29 4 Set AllCosmos Bin Location**（料位选择列表）和 **39 AllCosmos Resend Pending Tickets**。
 - **Reset Database**（36）："Please key in reset password"；**Reset All Data Files**；**Clean Report Files Only** 按钮存在但是隐藏的。
 
 ### 报表列表
@@ -938,7 +937,7 @@ erDiagram
 - **界面和表格。** 办公室过磅单界面的表格（`CWb::ShowInitFrame`、`ReplaceSubGrid`，`WB.CPP:147-173`），带库的明细添加/编辑/删除按钮；弹出对话框是 `IDD_WBDATA`（标题 "wbdata Detail Information"）或 `IDD_DBDATA`，由库的 `CReqitem` 运行。在车道上，第二次称重界面在只读表格里显示同样的列，双击会在该行上打开 `IDD_DBDATA`（`CIt2::OnDblClickMsflexgrid1`，`IT2.CPP:48-74`）。
 - **链接键。** `REFNO` = 表头的 `TICKET`。添加一行时库设置 `sub->dat[1] = df->dat[1]`（`CParent::OnAddSub`），并用 `select * from [sub] where [REFNO]=<ticket> order by [SQNO]`（`CParent::GetAutoDetailSqlString`）读取明细行；车道代码使用同样的条件（`IT2.CPP:192`、`:346`）。`SQNO` 是行号；车道上双击时按 `REFNO` 和 `sqno = 表格行号` 找到该行（`IT2.CPP:58`）。
 - **行怎样保存。** 单独操作时：`CParent::OnAddSub` 先保存表头（`db_save(df,0)`），然后运行行对话框并插入该行。车道上的双击执行 `adoTmp.Update()`（`IT2.CPP:69-72`）。在第二次称重和 "Save complete ticket" 时，程序用 `fetch` 和 `AddNew` 把每一行复制到目标明细表，然后删除 `fdata` 行（`IT2.CPP:346-360`、`WB.CPP:532-547`）。从场内清单删除车辆时，**不会删除它的 `fdata` 行**（发现 5）。
-- **行规则**（`tell_wbdata`，`WBDATA.CPP:18-42`）：选择产品时，把该产品的默认包装和包装的 `WEIGHT` 复制到 `UW`；选择包装时复制它的 `WEIGHT`；每次更改都会重新计算合计 `TW = QTY x UW + PalletWt`（`NoPallet` 未使用）。`DO_QTY` 和 `BIN_LOCATION` 是输入的，不参与任何计算，也不会发送到 AllcosmosSystem。办公室和车道界面的表格列来自同一个列表 `SetDetailGridTitles` / `SetDetailGridRow`（`WBDATA.CPP`），以 DO Qty (Kg) 和 Bin Location 结尾。三张明细表保持相同的列，因为第二次称重时明细行是用 `fetch` 从 `fdata` 复制的（脚本 `sql/001_detail_add_do_qty_bin.sql`）。
+- **行规则**（`tell_wbdata`，`WBDATA.CPP:18-42`）：选择产品时，把该产品的默认包装和包装的 `WEIGHT` 复制到 `UW`；选择包装时复制它的 `WEIGHT`；每次更改都会重新计算合计 `TW = QTY x UW + PalletWt`（`NoPallet` 未使用）。`DO_QTY` 是输入的，不参与任何计算，也不会发送到 AllcosmosSystem。办公室和车道界面的表格列来自同一个列表 `SetDetailGridTitles` / `SetDetailGridRow`（`WBDATA.CPP`），以 DO Qty (Kg) 结尾。三张明细表保持相同的列，因为第二次称重时明细行是用 `fetch` 从 `fdata` 复制的（脚本 `sql/006_detail_add_do_qty.sql`）。
 - **基数。** 每张过磅单有多行。**嵌套子表：无。**
 
 | # | 字段（枚举 `wbdata`，`MENU.H`） | SQL 列 | 类型 | 可空 | 含义 |
@@ -958,7 +957,6 @@ erDiagram
 | 14 | `Wd_TW` | `TW` | DECIMAL(9,2) | Y | 这一行的理论重量，kg（计算得出） |
 | 15-23 | `Wd_GROSS_WEIGHT` ... `Wd_REMARK` | `GROSS_WEIGHT` DECIMAL(10,3)、`TOTAL_LOADING_TONNAGE` DECIMAL(10,3)、`PALLET_QTY` INT、`BAG_QTY` INT、`EMPTY_IMAGE_KEY` NVARCHAR(100)、`LOADED_IMAGE_KEY` NVARCHAR(100)、`ADDED_DATE` DATETIME、`ADDED_BY` VARCHAR(50)、`REMARK` | | Y | 在枚举里列出名称，是为了让下面的字段号正确；这里没有代码使用它们 |
 | 24 | `Wd_DO_QTY` | `DO_QTY` | DECIMAL(10,2) | Y | Delivery Order Quantity：供应商送货单上的重量，kg（`IDC_EDIT24`） |
-| 25 | `Wd_BIN_LOCATION` | `BIN_LOCATION` | NVARCHAR(40) | Y | 货物的料位（`IDC_EDIT25`） |
 | 26 | （按名称查找） | `PKKEY` | INT IDENTITY | N, PK | 聚集主键（`PK_WBDATA_1`、`PK_DPDATA_1`、`PK_FDATA_1`）；`REFNO` 上有索引 |
 
 ### 2.4.3 牵引车头日志（`pmtdat`，视图 `PM1`、`PM2`）
@@ -1272,11 +1270,12 @@ flowchart LR
 | 称重显示器 | 串口或 TCP 称重显示器（`win.ini [Indicator]`） | 按库的掩码解析的重量文字 | 无 | 界面上显示 "No signal" |
 | 每次称重之后 | 照片复制到 `<BACKUP_PHOTO_FOLDER>\<key>\`，文件夹从 `logo` 表读取（`NVIEW.CPP:539`） | 10 个 JPEG 文件 | 无 | 缺少该列时立即返回 FALSE：脚本里的 `logo` 没有这一列，它在 `profile` 上（发现 14）；本地副本留着 |
 | 过磅单变更 | 库的文件变更日志表（`fc_*`） | 变更前后的记录 | `fc_wb`、`fc_wbdata`、`fc_despatch`、`fc_dbdata`、`fc_lorry` | 库 |
-| 保存带 PO No 的第一次称重（收货） | AllcosmosSystem `POST <API_URL>/api/rawmaterialticketin`，HTTP Basic（`AllcosmosWbApi.cpp`，由 `CSecurity::OnFirstWt` 调用，`IT1.CPP`） | `po_number`（第 1 行 `PO1`）、`item_code`（`PT`）、`date_in`（`TIMEIN`，yyyy-MM-dd HH:mm:ss）、`site_code`（`profile.SITE_CODE`）、`lorry_no`、`ticket_no` | `AllcosmosApiRequestLog`、`AllcosmosApiResponseLog` | 只有 HTTP 200 且 `isSuccess: true` 才算成功；否则消息被记录并显示在过磅单界面上；称重从不被阻止 |
-| 保存带 DO No 的第一次称重（发货） | `.../api/dotimein` | `do_no`（第 1 行 `DO`）、`date_in` | 同上 | 同上 |
-| 保存第二次称重（`CSecurity::OnSecond`，`IT2.CPP`，在过磅单和 D/O 打印之后） | `.../api/rawmaterialticketout` 或 `.../api/dotimeout`；如果对应的 In 调用从未成功，会先发送它 | 收货：`ticket_no`、`actual_weight`、`date_out`；发货：`do_no`、`date_out`、`actual_weight`（`compute_weight` 的净重，整数 kg） | 同上 | 如果 In 失败，就不发送 Out；过磅单界面上的 **Resend to AllcosmosSystem** 会重复同样的调用 |
+| 保存第一次称重，收货（`CSecurity::OnFirstWt`，`IT1.CPP`） | AllcosmosSystem `POST <API_URL>/api/ticketin`，HTTP Basic 由程序自己发送（`AcsWeighbridgeApi.cpp`、`AcsTicketMapping.cpp`） | `ref_no`（`API_REF_NO`）、`ticket_no`、`lorry_no`、`date_in` | `AcsApiRequestLog`、`AcsApiResponseLog` | 只有 `isSuccess: true` 才算（网站即使出错也回答 HTTP 200）；标志 `API_IN_OK` 变为 `Y` 或 `N`，消息只显示一次并写入 `status<yymmdd>.trc`；称重从不被阻止 |
+| 保存第一次称重，发货 | `.../api/dotimein` | `do_no`（`API_REF_NO`）、`date_in` | 同上 | 同上 |
+| 保存第二次称重，收货（`CSecurity::OnSecond`，`IT2.CPP`） | `.../api/ticketout`；如果 Ticket In 从未被接受，会先发送它 | `ticket_no`、`date_out`、`received_qty`、`weighbridge_qty`、`supplier_delivery_qty`（kg 除以 PO 单位，只支持 KG 或 MT）、`bin_location`（`API_BIN`，不为空时） | 同上 | 单位未知或 Ref No 为空：不发送，`API_OUT_OK` = `N` |
+| 保存第二次称重，发货 | `.../api/dotimeout`；必要时先发送 DO Time In | `do_no`、`date_out`、`actual_weight`（净重 kg / 1000）、`actual_unit` `MT` | 同上 | 如果 In 失败，就不发送 Out；过磅单界面上的 **Resend to AllCosmos** 和菜单 **39 AllCosmos Resend Pending Tickets** 会重复同样的调用 |
 
-第一条明细行没有 PO No / DO No 的过磅单不会被发送；`profile.API_URL` 为空时什么都不发送。该 API 由 Postman 集合 *AllcosmosSystem - Weighbridge API (Normal Cases)* 规定；只属于地磅的字段 DO Qty 和 Bin Location 不在其中。`menu.exe /testallcosmosapi <tickets>` 不经登录发送列出的已完成过磅单，并写入 `apitest.log`（只用于测试数据库）。
+没有 Ref No / DO No 的过磅单不会被发送；`profile.API_URL` 为空时什么都不发送。该 API 由 James Toh 的 *AllcosmosSystem - Weighbridge Integration Guide* 和 Postman 集合 *AllcosmosSystem - Weighbridge API (Normal Cases)*（`docs/allcosmos-spec/`）规定；选择列表来自 `V_ACS_RECEIVING_REF` 和 `V_ACS_DESPATCH_DO`。只属于地磅的字段 DO Qty 不在其中。详情见 `docs/ALLCOSMOS_API_INTEGRATION.md`。
 
 **没有其他集成。** 本仓库的代码里没有其他 REST 或厂商 API，没有电子发票、Telegram 调用、电子邮件、FTP、MyKad 读卡器或报表引擎。`libcurl`、`libxml2`、OpenSSL 和 `Microsoft.Data.SqlClient.SNI.dll` 是以二进制提交的；这里的 C++ 不直接调用 curl 或 libxml2。
 
@@ -1288,7 +1287,7 @@ flowchart LR
 - **固定的文件夹和文件**：图片 `c:\data`（`NVIEW.CPP:329`），备份 `C:\Backup`（按钮标题），文本日志 `status<yymmdd>.trc`（`NVIEW.CPP:55-62`、`:575-586`）、`<port name>_lpr.xml`（`:142`）、`ctrl.log`（`ADAM.CPP:20`）、`pref.log`（库）、库的 `trc` 日志。
 - **写死的阈值**：重量至少 1,000 kg（`SECURITY.CPP:307`）；稳定 = 5 次读数相差不超过 20 kg（`:237-239`）；单独的牵引车头 5,000 到 10,000 kg（`PMWeighing.cpp:211-219`、`:258-266`）；主管级别 9，过磅单重量编辑级别 10，管理员级别 99；重量灯在 30 kg 以上（`NVIEW.CPP:376`）；传感器触发时间在 500 kg 以上（`SENSOR.CPP:47`）；栏杆重试 12 次（`BARRIER.CPP:18`）；推送缓冲 100,000 个字符（`NVIEW.CPP:77`）；ISAPI 回复 2 MB 且只解析 20,000 个字符（`SECURITY.CPP:477`、`:490`）；PLC 超时 2,000 毫秒，模拟器端口 5001（`ADAM.CPP:27-31`、`CLIENT.CPP:21`）；`Print Counter` 1 为收货，2 为发货。
 - **Debug 与 Release**：Debug 使用 PLC 模拟器（`ADAMSimulator = 1`，`MAINFRM.CPP:45-49`），预览 Crystal 报表（`MENU.CPP:189-198`），并用测试车牌替换 "unknown"（`MENU.CPP:392-397`、`TriggerLPR.cpp`）。在五台指定的开发电脑上，模拟器也被强制打开（`MAINFRM.CPP:50-58`）。
-- **AllcosmosSystem**：`profile.API_URL`（基础地址；会加上 `/api/<name>`）、`API_USERNAME`、`API_PASSWORD`（明文，和摄像头登录一样）、`SITE_CODE`（`KELULI` 或 `SUASA`），在 Company Profile 里设置；连接超时 10 秒，发送/接收 15 秒（`AllcosmosWbApi.cpp`）。
+- **AllcosmosSystem**：`profile.API_URL`（只填基础地址）、`API_USER`、`API_PASSWORD`（明文，和摄像头登录一样；用 SQL 填写，见 `sql/README.md`）；URL 为空即关闭集成（`AcsWeighbridgeApi.cpp`）。
 - **起设置作用的表**：`profile`（公司、重量服务器名称、输出文件、AllcosmosSystem 连接）、`weighbridge`（PLC 点、ANPR 端口、传感器、模式）、`camera` / `camera2`、`ticketno`（流水号）、`packing`、`tolerant`、`unit`、`container`、`trailer`。
 - **资料标志 `PF_*`**：这份代码里一个都没有使用。**存在但未使用的列：** `profile.TOLERANCE_RANGE`、`IS_SECONDARY_SERVER`、`ENABLE_SECONDARY_SERVER`，`profile.BACKUP_PHOTO_FOLDER` 和 `EXPORT_PDF_FOLDER` 没有被读取（照片复制读取的是 `logo.BACKUP_PHOTO_FOLDER`）。
 
@@ -1364,7 +1363,7 @@ flowchart LR
 5. **CONFIRMED - 从场内清单删除车辆会留下它的明细行。** 删除语句只指名 `[first]`（`NVIEW.CPP:724-729`）；`fdata` 行留下，其 `REFNO` 没有任何过磅单拥有。Reset Database 也不会清除 `first` 或 `fdata`。
 6. **CONFIRMED - 办公室的重量按钮保存的是未设置的值。** `CWb::OnFirstWt`、`OnSecondWt`、`OnPM1WT` 和 `OnPM2WT` 保存 `current_weight`（`WB.CPP:355-357`、`:379-381`、`:417`、`:439`），它只在 `CWb::OnTimer` 里赋值（`:292`、`:314`），而本该启动它的 `SetTimer` 调用被注释掉了（`:263`）；该成员在构造函数里也没有初始化（`:24-40`）。在修复之前，请用车道界面来取重量。
 7. **CONFIRMED - 牵引车头重量的车道字母从未被保存。** 代码写入名为 `IT3` 和 `IT4` 的字段（`PMWeighing.cpp:132`、`:159`，`IT2.CPP:292`），但列名是 `I3` 和 `I4`；库的 `lset(DB*, name, text)` 在字段不存在时不给任何消息就返回 FALSE（`ASM.CPP`，`lset`）。
-8. **CONFIRMED（表结构仓库）- 字段号枚举与脚本不同。** (a) `Lo_INDICATOR` = 10，但脚本的位置 10 是 `IS_SHUNTING_LORRY`；`Indicator` 是位置 12。(b) *2026-10-28 已修复：* `Wd_PKKEY` = 15 原来指向 `GROSS_WEIGHT`；现在枚举列出了直到 `Wd_BIN_LOCATION`（25）的每一列，`PKKEY`（26）按名称查找。(c) `weighbridge` 枚举有一个审计块（`REC_STATUS` 到 `Print_Counter`，位置 26 到 31），`PKKEY` 在 32；脚本没有审计块，`PKKEY` 在 26；枚举名 `MOB1`、`MOB2` 对应脚本的 `DO`、`DI`。(d) `LOTNO` 在 `FIRST` 里是 VARCHAR(20)，在 `WB` 和 `DESPATCH` 里是 VARCHAR(10)；`I1` 到 `I4` 在 `FIRST` 里是 CHAR(1)，在 `WB` 和 `DESPATCH` 里是 CHAR(10)；`PM1WT` / `PM2WT` 在 `FIRST` 和 `DESPATCH` 里是 DECIMAL(6)，在 `WB` 里是 NUMERIC(6)。长于 10 个字符的批号无法从 `first` 移到 `wb` / `despatch`。代码按名称读取大多数列，但像 `lorry.dat[Lo_INDICATOR]` 这样的序号取决于线上列的顺序，而这没有看到。适用技能 `wlib32-db-add-field` 的规则：序号不要依赖脚本。
+8. **CONFIRMED（表结构仓库）- 字段号枚举与脚本不同。** (a) `Lo_INDICATOR` = 10，但脚本的位置 10 是 `IS_SHUNTING_LORRY`；`Indicator` 是位置 12。(b) *2026-10-28 已修复：* `Wd_PKKEY` = 15 原来指向 `GROSS_WEIGHT`；现在枚举列出了直到 `Wd_DO_QTY`（24）的每一列，`PKKEY`（25）按名称查找。(c) `weighbridge` 枚举有一个审计块（`REC_STATUS` 到 `Print_Counter`，位置 26 到 31），`PKKEY` 在 32；脚本没有审计块，`PKKEY` 在 26；枚举名 `MOB1`、`MOB2` 对应脚本的 `DO`、`DI`。(d) `LOTNO` 在 `FIRST` 里是 VARCHAR(20)，在 `WB` 和 `DESPATCH` 里是 VARCHAR(10)；`I1` 到 `I4` 在 `FIRST` 里是 CHAR(1)，在 `WB` 和 `DESPATCH` 里是 CHAR(10)；`PM1WT` / `PM2WT` 在 `FIRST` 和 `DESPATCH` 里是 DECIMAL(6)，在 `WB` 里是 NUMERIC(6)。长于 10 个字符的批号无法从 `first` 移到 `wb` / `despatch`。代码按名称读取大多数列，但像 `lorry.dat[Lo_INDICATOR]` 这样的序号取决于线上列的顺序，而这没有看到。适用技能 `wlib32-db-add-field` 的规则：序号不要依赖脚本。
 9. **CONFIRMED - 栏杆代码是惰性的。** `DiData` 从未被写入（`ADAM.CPP:33`，读取在 `:332`、`:344`、`:373`；`readADAMData` 填充的是 `adamData`，`:285-293`），所以 `BarrierStatus`、`ILoopStatus` 和 `InitiateDualMode`（`NVIEW.CPP:312-324`）只能看到零；`OnOpenBarrier` 是空的（`SECURITY.CPP:696`）；Open 和 Close 按钮是隐藏的；`CheckManualOpenBarrier` 没有调用者；`CBarrier::FindIOAddress` 查找 `BR1DISABLE` / `BR2DISABLE`（`BARRIER.CPP:162`、`:165`），而列名是 `BR1DISABLED` / `BR2DISABLED`，所以被禁用的栏杆永远不会被跳过；`InitiateDualMode` 的 A 车道分支不检测 `isWBDualMode()`，而 B 车道分支检测。如果现场期望程序打开栏杆，那么栏杆只能由 PLC 或手工打开。
 10. **CONFIRMED - 提交的凭据。** `PROVIDER.SYS` 第 1 行有明文的 SQL 登录名（密码字段是空的），并且被跟踪（在 commit `15df32c`、`cd032db`、`bff13b8` 中修改过）；`camera` 和 `camera2` 表以明文存放每个摄像头的登录名和密码（`CAMERA.sql`；在 `SECURITY.CPP:454-459` 读取），而 ISAPI 调用通过 HTTP 端口 80 发送它们（`:468`）。操作员密码在 `USER.ACCESS` 里，并以明文比较（`LOGERR.CPP:71-77`）。请使用带密码的登录，把该文件移出仓库，并更换摄像头登录。
 11. **CONFIRMED - Reset Database。** 密码是固定前缀加当天日期（`ResetPassword.cpp:56`）；重置没有事务，也没有第二次确认，会把**每一行**流水号的 `[next no]` 重置为 1（`:115-116`），却保留 `first` 和 `fdata`，所以新的过磅单号可能与未完成过磅单冲突。请把这条规则换成真正的秘密，或把这个菜单项限制给管理员。

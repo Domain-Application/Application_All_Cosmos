@@ -24,12 +24,12 @@ public:
     void OnPrint();
     void SetOneTimeScreen();
     void ShowInformation();
+    void ShowAcsStatus();
     void ShowInitFrame(CMSFlexGrid *grid,DB *sub);
     void ReplaceSubGrid(long rec,long irec,CMSFlexGrid *m_grid,DB *sub,int IdxItem);
     void OnSearch();
     void OnAfterPrint();
 	virtual void OnNew();
-    void ShowAllcosmosStatus();
     CString strWM,strWM2,errmsg;
     CString WeightServer;
     char cmd1[10],cmd2[10];
@@ -65,7 +65,7 @@ protected:
 	afx_msg void OnPM1WT();
 	afx_msg void OnPM2WT();
 	afx_msg void OnSetCompleteTicket();
-	afx_msg void OnResendAllcosmos();
+	afx_msg void OnAcsResend();
 ;	//}}AFX_MSG
 	DECLARE_MESSAGE_MAP()
 };

@@ -9,7 +9,7 @@
 #include "FastSearch.h"
 #include "Export4ASCII.h"
 #include "resource.h"
-#include "AllcosmosTicketMapping.h"
+#include "AcsTicketMapping.h"
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -93,7 +93,6 @@ void CWb::ShowInformation()
 
     SetDlgItemText( IDC_GROSS_CHANGE, (df->val(FIRST) == df->val(Z1))  ? "" : "*");
     SetDlgItemText( IDC_TARE_CHANGE, (df->val(SECOND) == df->val(Z2))  ? "" : "*");
-    ShowAllcosmosStatus();
 
     int fld = GetDbFieldNo(df ,"Print Counter");
     if(!fld) return;
@@ -144,6 +143,23 @@ void CWb::ShowInformation()
 	else {
         GetDlgItem(IDC_BUTTON7)->EnableWindow(FALSE);
     }
+    ShowAcsStatus();
+}
+
+void CWb::ShowAcsStatus()
+{
+    BOOL bActive = AcsIsActive(df);
+    AcsShowCtrls(this, bActive, IDC_ACS_STATUS, IDC_ACS_RESEND);
+    if(!bActive) return;
+    CString s = AcsStatusText(df);
+    SetDlgItemText(IDC_ACS_STATUS, s);
+    GetDlgItem(IDC_ACS_RESEND)->EnableWindow(!s.IsEmpty());
+}
+
+void CWb::OnAcsResend()
+{
+    AcsResendTicket(df);
+    ShowAcsStatus();
 }
 
 void CWb::ShowInitFrame(CMSFlexGrid *grid,DB *sub)
@@ -169,8 +185,8 @@ BEGIN_MESSAGE_MAP(CWb, CParent)
 	ON_BN_CLICKED(IDC_BUTTON5, OnPM1WT)
 	ON_BN_CLICKED(IDC_BUTTON6, OnPM2WT)
 	ON_BN_CLICKED(IDC_BUTTON7, OnSetCompleteTicket)
-	ON_BN_CLICKED(IDC_ACS_RESEND, OnResendAllcosmos)
-	
+	ON_BN_CLICKED(IDC_ACS_RESEND, OnAcsResend)
+
 	//}}AFX_MSG_MAP
 END_MESSAGE_MAP()
 
@@ -652,28 +668,6 @@ void CWb::OnNew()
 	
 }
 
-// Status of the last AllcosmosSystem call; Resend only for completed (receiving / despatch) tickets.
-void CWb::ShowAllcosmosStatus()
-{
-	if(GetDlgItem(IDC_ACS_STATUS) == NULL) return;
-	BOOL configured = IsAllcosmosApiConfigured();
-	GetDlgItem(IDC_ACS_STATUS)->ShowWindow(configured ? SW_SHOW : SW_HIDE);
-	GetDlgItem(IDC_ACS_RESEND)->ShowWindow(configured ? SW_SHOW : SW_HIDE);
-	if(!configured) return;
 
-	CString ticket = df->dat[TICKET];
-	ticket.TrimRight();
-	SetDlgItemText(IDC_ACS_STATUS, GetAllcosmosStatusText(ticket));
-	GetDlgItem(IDC_ACS_RESEND)->EnableWindow(stricmp(df->name, "FIRST") != 0 && !isblank(df->dat[TIMEOUT]));
-}
 
-void CWb::OnResendAllcosmos()
-{
-	CString msg;
-	msg.Format("Send ticket %s to AllcosmosSystem again ?", df->dat[TICKET]);
-	if(MessageBox(msg, "Confirm it", MB_ICONQUESTION | MB_YESNO) == IDNO) return;
 
-	SAllcosmosApiResult r = AllcosmosWeighOut(df);
-	MessageBox(r.sMessage, "AllcosmosSystem", r.bSuccess ? MB_ICONINFORMATION : MB_ICONSTOP);
-	ShowAllcosmosStatus();
-}

@@ -7,7 +7,7 @@
 #include "comm.h"
 #include "nview.h"
 #include "It1.h"
-#include "AllcosmosTicketMapping.h"
+#include "AcsTicketMapping.h"
  
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -44,6 +44,7 @@ BEGIN_MESSAGE_MAP(CIt1, CFEdit)
     ON_WM_DESTROY()
     ON_WM_TIMER()
 	ON_BN_CLICKED(IDC_SNAPSHOTS, OnSnapshots)
+	ON_BN_CLICKED(IDC_ACS_PICK, OnAcsPick)
 	//}}AFX_MSG_MAP
 END_MESSAGE_MAP()
 
@@ -53,11 +54,22 @@ END_MESSAGE_MAP()
  
 void CIt1::OnOK()
 {
-	GetDlgItemText(IDC_ACS_PONO, m_poDo);
-	m_poDo.TrimLeft();
-	m_poDo.TrimRight();
 	ReplaceRecord();
     if (IsSaveConditionOk(df)==0) return;
+
+    if(AcsIsActive(df)) {
+        CString ref;
+        GetDlgItemText(IDC_ACS_REFNO, ref);
+        ref.TrimLeft();
+        ref.TrimRight();
+        if(ref.IsEmpty() && MessageBox("AllCosmos Ref No. / DO No. is blank.\n\nSave anyway? It can be added later with Utility > AllCosmos Resend Pending Tickets.",
+                                       "AllCosmos", MB_YESNO | MB_ICONQUESTION) != IDYES) {
+            GetDlgItem(IDC_ACS_REFNO)->SetFocus();
+            return;
+        }
+        lset(df, "API_REF_NO", ref);
+        lset(df, "API_UNIT", ref == m_acsRefNo ? m_acsUnit : CString(""));
+    }
 
     int key = GetCheckedRadioButton(IDC_RADIO1,IDC_RADIO2);
     ((CMenuApp*)AfxGetApp())->SetPushPlateno2("");
@@ -78,10 +90,15 @@ BOOL CIt1::OnInitDialog()
         t = "Despatch Weighing";
 		SetDlgItemText( StaticId(CUST), "Customer");
 		SetDlgItemText( StaticId(SWT), "Buyer Weight");
-		SetDlgItemText( IDC_ACS_PONO_LABEL, "DO No");
     }
-	((CEdit*)GetDlgItem(IDC_ACS_PONO))->LimitText(fdata.fieldLength[iType==2 ? Wd_DO : Wd_PO1]);
 	SetDlgItemText( IDC_TITLE, t);
+
+    if(!AcsIsActive(df)) {
+        AcsShowCtrls(this, FALSE, IDC_ACS_REFNO_LABEL, IDC_ACS_REFNO, IDC_ACS_PICK);
+    }
+    else if(iType==2) {
+        SetDlgItemText(IDC_ACS_REFNO_LABEL, "AllCosmos DO No.");
+    }
 
     CheckRadioButton( IDC_RADIO1, IDC_RADIO2, IDC_RADIO1);
     m_tt = df->dat[TT];
@@ -127,17 +144,6 @@ void CIt1::OnTimer(UINT nIDEvent)
     }
 
     CFEdit::OnTimer(nIDEvent);
-}
-
-// Detail line 1 of a new ticket, holding the PO No (receiving) or DO No (despatch) typed at the first weight.
-static void AddFirstDetailLine(DB *df, int type, const CString &poDo)
-{
-	lsetblank(&fdata);
-	lset(fdata.dat[1], df->dat[TICKET]);
-	ltodb(1, &fdata, Wd_SQNO);
-	lset(fdata.dat[type==2 ? Wd_DO : Wd_PO1], poDo);
-	lset(fdata.dat[Wd_PT], df->dat[PT]);
-	fdata.AddNew();
 }
 
 BOOL CSecurity::OnFirstWt(int type, BOOL LPR_Status, BOOL CNR_Status)
@@ -211,10 +217,7 @@ BOOL CSecurity::OnFirstWt(int type, BOOL LPR_Status, BOOL CNR_Status)
 	df->SetCurrentTime(Date);
     df->AddNew();
 	IsZeroWt = FALSE;
-	if(!h.m_poDo.IsEmpty()) {
-		AddFirstDetailLine(df, type, h.m_poDo);
-		AllcosmosWeighIn(df, type);
-	}
+    if(df->m_SaveFlag) AcsSendIn(df);
 	return TRUE;
 }
 
@@ -239,6 +242,13 @@ void CSecurity::OnRadio2(BOOL LPR_Status, BOOL CNR_Status)
 	{
 		CFM20Dlg::OnOK();
 	}
+}
+
+void CIt1::OnAcsPick()
+{
+    if(AcsPickRefNo(iType==2, m_acsRefNo, m_acsUnit)) {
+        SetDlgItemText(IDC_ACS_REFNO, m_acsRefNo);
+    }
 }
 
 void CIt1::LoadImages()

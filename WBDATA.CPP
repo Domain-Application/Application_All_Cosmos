@@ -64,13 +64,12 @@ void SetDetailGridTitles(MGRID &fg)
     fg.SetTitle("Pallet Wt",1050,7);
     fg.SetTitle("Theoretical Wt.",1750,7);
     fg.SetTitle("DO Qty (Kg)",1300,7);
-    fg.SetTitle("Bin Location",1300);
 }
 
 void SetDetailGridRow(MGRID &fg, DB *sub)
 {
     fg.SetText(sub,NULL,Wd_DO,Wd_PO1,Wd_PO2,Wd_PQTY,Wd_PT,Wd_PT | 0x100,
           Wd_QTY,Wd_UNIT,Wd_PACKING,Wd_UW,
-          Wd_NoPallet,Wd_PalletWt,Wd_TW,Wd_DO_QTY,Wd_BIN_LOCATION,
+          Wd_NoPallet,Wd_PalletWt,Wd_TW,Wd_DO_QTY,
           -1);
 }
