@@ -4,7 +4,7 @@ Lives in the repo at `User_Guide\_kit\`. Built with the `cpp-user-guide-builder`
 
 | Setting | Value |
 |---|---|
-| Repo | `Application_All_Cosmos`, branch `feature/allcosmos-weighbridge-api` |
+| Repo | `Application_All_Cosmos`, branch `main` (merged 2026-11-30; screens captured on the feature branch) |
 | Exe | `Debug\menu.exe` (VC6, `.vscode\vc6-build.ps1`) |
 | Test DB | `allcosmos suasa` on torry (`Data Source=192.168.0.10,1433` in the run copy's PROVIDER.SYS; the app cannot resolve the name `torry`). Test copy. |
 | Login | U099 - password from Kelvin, never stored here |
@@ -48,3 +48,9 @@ the printed ticket does not show the Ref No / bin.
 Recipes added 2026-11-27: open a ticket screen with `menucmd` 34475/34476/34480, then type the ticket in 2001 +
 Enter (edit mode; close without saving). Menu 294 = `menucmd` 34758. The bin pick list is hidden on the hidden
 desktop: its first row is preselected, so post `WM_COMMAND 1` (IDOK) to it.
+
+## Update 2026-11-30 (feature branch merged into main)
+
+Added DO Qty (Kg) text (ch. 5) and script 006 (ch. 9). **Not captured live**: the detail-line popup and the grids
+now carry a DO Qty (Kg) column / box; `receiving_2nd_weigh.png`, `despatch_1st_weigh.png` and the grid screens
+predate it - recapture if a grid is visible in them. DO Qty wording comes from the code and docs, not from a live run.

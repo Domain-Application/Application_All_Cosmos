@@ -66,6 +66,9 @@ module.exports = function guide() {
   b.fig('receiving_2nd_weigh.png', 'Receiving 2nd-weigh screen: AllCosmos Ref No. (read-only) and Bin Location');
   b.callout('warn', 'CSL cannot post the Goods Receipt without a bin. If the box is blank, the program asks "Save anyway?". Answer No and pick the bin. Answer Yes only if you cannot now; add the bin later with **Resend to AllCosmos** on the ticket (Chapter 7).');
   b.callout('note', 'If the bin you need is not in the list, ask support to add it (Chapter 10).');
+  b.H2('DO Qty (Kg) on the delivery lines');
+  b.P('Each delivery line of a receiving or despatch ticket has a **DO Qty (Kg)** box: the weight printed on the supplier\'s delivery order. Open the line (office ticket screen, or double-click the line at the 2nd weigh), key in the weight and save. It also shows as the last column of the line grid.');
+  b.callout('note', 'DO Qty is for the weighbridge only. It is not sent to the website.');
 
   b.H1('6. Despatch - 1st and 2nd Weigh');
   b.P('On a despatch lorry the box is called **AllCosmos DO No.** It works the same way as the receiving Ref No.');
@@ -124,6 +127,7 @@ module.exports = function guide() {
     'IT enters the three connection settings in the site\'s profile settings: the website address, the API user and the API password. The website team gives the user and password for the live site (the test site is https://allcosmos.domainsb.com.my/).',
     'Once the website data is copied into the site database (the data sync), IT runs script **004**. Until then the **...** button says the list is not available and operators type the Ref No / DO No.',
     'IT runs script **005** (Bin Location). Then support enters the site\'s CSL bin codes in **294 Set AllCosmos Bin Location** (Chapter 10). Ask the CSL user for the exact codes.',
+    'IT runs script **006** (DO Qty on the delivery lines). It rebuilds the three delivery-line tables, so IT takes a database backup first.',
     'Restart the weighbridge program.',
     'Test with one receiving and one despatch lorry and check the website (Chapter 8).',
   ]);
