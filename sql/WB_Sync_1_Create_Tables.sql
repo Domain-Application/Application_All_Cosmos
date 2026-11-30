@@ -1,0 +1,322 @@
+/* ============================================================================
+   WB Sync - 1 Create Tables
+
+   Run on: EACH weighbridge (WB) database that is a Sync branch of ALL_COSMOS.
+           Run it once per WB database. NOT on ALL_COSMOS.
+
+   What it does:
+     Creates the 11 AllcosmosSystem tables the weighbridge system reads, with the
+     same columns, types and defaults as ALL_COSMOS (read from ALL_COSMOS on
+     2026-11-30). The data arrives later through Sync (the web's WEB_QUERY_LOG,
+     imported at HQ = ALL_COSMOS and fanned out to every WB branch).
+
+   Differences from ALL_COSMOS, on purpose:
+     - PKKEY is a plain int primary key, NOT an IDENTITY. Every row comes from
+       ALL_COSMOS with its PKKEY (the Sync WebQueue adds PKKEY to each INSERT),
+       so both sides keep the same numbers and "WHERE [PKKEY] = n" hits the same
+       row. Nothing in the WB system may INSERT into these tables.
+     - No UNIQUE indexes (only the primary keys). The web renumbers rows in
+       steps (e.g. PURCHASE_ORDER_SUB.SEQUENCE through negative values); a unique
+       index here could refuse a step the web allowed and park the statement.
+       Plain lookup indexes are added for the columns the WB system searches.
+
+   Safe to run again: stops before creating anything when one of the 11 table
+   names already exists in this database (the WB system may have its own table
+   with the same name - that has to be decided by a person first).
+
+   Works on SQL Server 2008 and later.
+   ============================================================================ */
+
+-- USE <WB database>;   -- TODO: confirm database
+SELECT DB_NAME() AS running_on_database;
+GO
+
+SET NOCOUNT ON;
+
+IF EXISTS (SELECT 1 FROM sys.tables WHERE name IN (
+        'PURCHASE_ORDER', 'PURCHASE_ORDER_SUB',
+        'RAW_MATERIAL_PLANNING', 'RAW_MATERIAL_PLANNING_SUB',
+        'IMPORT_SCHEDULE_COSTING', 'IMPORT_SCHEDULE_COSTING_SUB',
+        'DESPATCH_TICKET', 'DESPATCH_TICKET_SUB',
+        'DAILY_DELIVERY_PLANNING', 'DAILY_DELIVERY_PLANNING_SUB',
+        'DESPATCH_TICKET_CONFIRMATION'))
+BEGIN
+    SELECT name AS already_exists FROM sys.tables WHERE name IN (
+        'PURCHASE_ORDER', 'PURCHASE_ORDER_SUB',
+        'RAW_MATERIAL_PLANNING', 'RAW_MATERIAL_PLANNING_SUB',
+        'IMPORT_SCHEDULE_COSTING', 'IMPORT_SCHEDULE_COSTING_SUB',
+        'DESPATCH_TICKET', 'DESPATCH_TICKET_SUB',
+        'DAILY_DELIVERY_PLANNING', 'DAILY_DELIVERY_PLANNING_SUB',
+        'DESPATCH_TICKET_CONFIRMATION');
+    RAISERROR('Stopped: the tables listed above already exist in this database. Nothing was created.', 16, 1);
+    SET NOEXEC ON;
+END
+GO
+
+BEGIN TRANSACTION;
+
+CREATE TABLE dbo.PURCHASE_ORDER
+(
+    [REF_NO] nvarchar(50) NOT NULL,
+    [SITE_CODE] nvarchar(50) NULL,
+    [DIVISION_CODE] nvarchar(10) NULL,
+    [DATE] date NULL,
+    [VENDOR_CODE] nvarchar(20) NULL,
+    [VENDOR_NAME] nvarchar(150) NULL,
+    [CURRENCY_CODE] nvarchar(50) NULL,
+    [CURRENCY_RATE] decimal(18,6) NULL,
+    [SHIPPING_TERM_CODE] nvarchar(50) NULL,
+    [SHIPPING_TERM_DESCRIPTION] nvarchar(150) NULL,
+    [CREDIT_TERM_CODE] nvarchar(50) NULL,
+    [CREDIT_TERM_DESCRIPTION] nvarchar(150) NULL,
+    [VENDOR_REF_NO] nvarchar(50) NULL,
+    [API_UPDATE_DATE] datetime2(7) NULL,
+    [PURCHASE_TYPE] nvarchar(20) NULL,
+    CONSTRAINT PK_PURCHASE_ORDER PRIMARY KEY CLUSTERED ([REF_NO])
+);
+
+CREATE TABLE dbo.PURCHASE_ORDER_SUB
+(
+    [PKKEY] int NOT NULL,
+    [PURCHASE_ORDER_REF_NO] nvarchar(50) NOT NULL,
+    [SEQUENCE] int NOT NULL,
+    [WAREHOUSE] nvarchar(20) NULL,
+    [ITEM_CODE] nvarchar(50) NULL,
+    [ITEM_DESCRIPTION] nvarchar(200) NULL,
+    [ITEM_TYPE_CODE] nvarchar(50) NULL,
+    [ITEM_TYPE_DESCRIPTION] nvarchar(150) NULL,
+    [PURCHASE_ITEM_UNIT_CODE] nvarchar(25) NULL,
+    [QUANTITY] decimal(18,6) NULL,
+    [ITEM_UNIT_CODE] nvarchar(25) NULL,
+    [PURCHASE_PRICE] decimal(18,4) NULL,
+    [TAX_AMOUNT] decimal(18,6) NULL,
+    [AMOUNT] decimal(18,6) NULL,
+    [REQUIRED_DATE] date NULL,
+    [PROMISED_DATE] date NULL,
+    [OUTSTANDING_QUANTITY] decimal(18,6) NULL,
+    [STATUS] nvarchar(10) NOT NULL CONSTRAINT DF_PURCHASE_ORDER_SUB_STATUS DEFAULT (N'Open'),
+    CONSTRAINT PK_PURCHASE_ORDER_SUB PRIMARY KEY CLUSTERED ([PKKEY])
+);
+CREATE INDEX IX_PURCHASE_ORDER_SUB_PURCHASE_ORDER_REF_NO ON dbo.PURCHASE_ORDER_SUB ([PURCHASE_ORDER_REF_NO]);
+
+CREATE TABLE dbo.RAW_MATERIAL_PLANNING
+(
+    [PKKEY] int NOT NULL,
+    [CREATOR_KEY] nvarchar(50) NULL,
+    [DATE_CREATED] datetime2(7) NULL,
+    [EDITOR_KEY] nvarchar(50) NULL,
+    [DATE_EDITED] datetime2(7) NULL,
+    [PERIOD_TYPE_CODE] nvarchar(50) NULL,
+    [DATE] date NULL,
+    [TOTAL_TRIP] int NULL,
+    [REMARKS] nvarchar(200) NULL,
+    [PURCHASE_ORDER_SUB_ID] int NOT NULL CONSTRAINT DF_RAW_MATERIAL_PLANNING_PURCHASE_ORDER_SUB_ID DEFAULT ((0)),
+    CONSTRAINT PK_RAW_MATERIAL_PLANNING PRIMARY KEY CLUSTERED ([PKKEY])
+);
+CREATE INDEX IX_RAW_MATERIAL_PLANNING_PURCHASE_ORDER_SUB_ID ON dbo.RAW_MATERIAL_PLANNING ([PURCHASE_ORDER_SUB_ID]);
+
+CREATE TABLE dbo.RAW_MATERIAL_PLANNING_SUB
+(
+    [PKKEY] int NOT NULL,
+    [RAW_MATERIAL_PLANNING_ID] int NOT NULL,
+    [RECEIVED_QUANTITY] decimal(18,3) NULL,
+    [SITE_CODE] nvarchar(50) NULL,
+    [REMARKS] nvarchar(200) NULL,
+    [LORRY_PLATE_NO] nvarchar(20) NULL,
+    [TICKET_NO] nvarchar(50) NULL,
+    [DATE_IN] datetime2(7) NULL,
+    [DATE_OUT] datetime2(7) NULL,
+    [DELIVERY_QUANTITY] decimal(18,3) NULL,
+    [WEIGHBRIDGE_QUANTITY] decimal(18,3) NULL,
+    [BIN_LOCATION] nvarchar(15) NULL,
+    [LOT_NO] nvarchar(20) NULL,
+    [DELIVERY_DATE] date NULL,
+    [REF_NO] nvarchar(120) NULL,
+    [SUPPLIER_DELIVERY_QUANTITY] decimal(18,3) NULL,
+    CONSTRAINT PK_RAW_MATERIAL_PLANNING_SUB PRIMARY KEY CLUSTERED ([PKKEY])
+);
+CREATE INDEX IX_RAW_MATERIAL_PLANNING_SUB_RAW_MATERIAL_PLANNING_ID ON dbo.RAW_MATERIAL_PLANNING_SUB ([RAW_MATERIAL_PLANNING_ID]);
+CREATE INDEX IX_RAW_MATERIAL_PLANNING_SUB_REF_NO ON dbo.RAW_MATERIAL_PLANNING_SUB ([REF_NO]);
+CREATE INDEX IX_RAW_MATERIAL_PLANNING_SUB_TICKET_NO ON dbo.RAW_MATERIAL_PLANNING_SUB ([TICKET_NO]);
+
+CREATE TABLE dbo.IMPORT_SCHEDULE_COSTING
+(
+    [PKKEY] int NOT NULL,
+    [BL_NO] nvarchar(50) NULL,
+    [SHIPPER_ID] int NULL,
+    [QUANTITY] decimal(18,3) NULL,
+    [ESTIMATE_DISPATCH_DATE] date NULL,
+    [ESTIMATE_ARRIVE_PORT_DATE] date NULL,
+    [ESTIMATE_ARRIVE_FACTORY_DATE] date NULL,
+    [ACTUAL_ARRIVE_DATE] date NULL,
+    [INSPECTION] nvarchar(100) NULL,
+    [INVOICE_NO] nvarchar(50) NULL,
+    [FORWARDER_ID] int NULL,
+    [CONTAINER_VOLUME_ID] int NULL,
+    [TOTAL_CONTAINER] decimal(18,3) NULL,
+    [EMC_DAYS] decimal(18,3) NULL,
+    [FREE_DAYS_TYPE] nvarchar(100) NULL,
+    [FREE_DEMURRAGE_DAYS] decimal(18,3) NULL,
+    [FREE_DETENTION_DAYS] decimal(18,3) NULL,
+    [LINER_ID] int NULL,
+    [HAULIER_ID] int NULL,
+    [CURRENCY_RATE] decimal(18,4) NULL,
+    [SUPPLIER_INVOICE] nvarchar(50) NULL,
+    [FORWARDER_INVOICE] nvarchar(50) NULL,
+    [HAULIER_INVOICE] nvarchar(50) NULL,
+    [INSURANCE_COMPANY_CODE] nvarchar(100) NULL,
+    [INSURANCE_INVOICE] nvarchar(50) NULL,
+    [INSURANCE_POLICY_NO] nvarchar(100) NULL,
+    [CREATOR_KEY] nvarchar(50) NULL,
+    [DATE_CREATED] datetime2(7) NULL,
+    [EDITOR_KEY] nvarchar(50) NULL,
+    [DATE_EDITED] datetime2(7) NULL,
+    [PAYMENT_METHOD_CODE] nvarchar(50) NULL,
+    [AGENT_ID] int NULL,
+    [REMARKS] nvarchar(500) NULL,
+    [PURCHASE_ORDER_SUB_ID] int NOT NULL CONSTRAINT DF_IMPORT_SCHEDULE_COSTING_PURCHASE_ORDER_SUB_ID DEFAULT ((0)),
+    [NUMBER_OF_JOB] int NULL,
+    CONSTRAINT PK_IMPORT_SCHEDULE_COSTING PRIMARY KEY CLUSTERED ([PKKEY])
+);
+CREATE INDEX IX_IMPORT_SCHEDULE_COSTING_PURCHASE_ORDER_SUB_ID ON dbo.IMPORT_SCHEDULE_COSTING ([PURCHASE_ORDER_SUB_ID]);
+
+CREATE TABLE dbo.IMPORT_SCHEDULE_COSTING_SUB
+(
+    [PKKEY] int NOT NULL,
+    [IMPORT_SCHEDULE_COSTING_ID] int NOT NULL,
+    [CONTAINER_NO] nvarchar(50) NULL,
+    [DATE_OCY] date NULL,
+    [DATE_IN] datetime2(7) NULL,
+    [DATE_COMPLETED] date NULL,
+    [DATE_OUT] datetime2(7) NULL,
+    [SITE_CODE] nvarchar(50) NULL,
+    [LATE_EMC_CHARGES] decimal(18,3) NULL,
+    [LATE_DEMURRAGE_CHARGES] decimal(18,3) NULL,
+    [LATE_DETENTION_CHARGES] decimal(18,3) NULL,
+    [REMARKS] nvarchar(200) NULL,
+    [LORRY_PLATE_NO] nvarchar(20) NULL,
+    [RECEIVED_QUANTITY] decimal(18,3) NULL,
+    [WEIGHBRIDGE_QUANTITY] decimal(18,3) NULL,
+    [TICKET_NO] nvarchar(50) NULL,
+    [BIN_LOCATION] nvarchar(15) NULL,
+    [LOT_NO] nvarchar(20) NULL,
+    [REF_NO] nvarchar(120) NULL,
+    [SUPPLIER_DELIVERY_QUANTITY] decimal(18,3) NULL,
+    CONSTRAINT PK_IMPORT_SCHEDULE_COSTING_SUB PRIMARY KEY CLUSTERED ([PKKEY])
+);
+CREATE INDEX IX_IMPORT_SCHEDULE_COSTING_SUB_IMPORT_SCHEDULE_COSTING_ID ON dbo.IMPORT_SCHEDULE_COSTING_SUB ([IMPORT_SCHEDULE_COSTING_ID]);
+CREATE INDEX IX_IMPORT_SCHEDULE_COSTING_SUB_REF_NO ON dbo.IMPORT_SCHEDULE_COSTING_SUB ([REF_NO]);
+CREATE INDEX IX_IMPORT_SCHEDULE_COSTING_SUB_TICKET_NO ON dbo.IMPORT_SCHEDULE_COSTING_SUB ([TICKET_NO]);
+
+CREATE TABLE dbo.DESPATCH_TICKET
+(
+    [REF_NO] nvarchar(50) NOT NULL,
+    [SITE_CODE] nvarchar(50) NULL,
+    [DIVISION_CODE] nvarchar(10) NULL,
+    [DATE_TIME] datetime2(7) NULL,
+    [LORRY_PLATE_NO] nvarchar(20) NULL,
+    [TRANSPORTER_CODE] nvarchar(20) NULL,
+    [TRANSPORTER_DESCRIPTION] nvarchar(255) NULL,
+    [VENDOR_CODE] nvarchar(20) NULL,
+    [VENDOR_NAME] nvarchar(150) NULL,
+    [TOTAL_WEIGHT] decimal(18,3) NULL,
+    [ITEM_UNIT_CODE] nvarchar(25) NULL,
+    [API_UPDATE_DATE] datetime2(7) NULL,
+    CONSTRAINT PK_DESPATCH_TICKET PRIMARY KEY CLUSTERED ([REF_NO])
+);
+
+CREATE TABLE dbo.DESPATCH_TICKET_SUB
+(
+    [PKKEY] int NOT NULL,
+    [DESPATCH_TICKET_REF_NO] nvarchar(50) NOT NULL,
+    [SEQUENCE] int NOT NULL,
+    [CUSTOMER_CODE] nvarchar(20) NULL,
+    [CUSTOMER_NAME] nvarchar(150) NULL,
+    [ITEM_CODE] nvarchar(50) NULL,
+    [ITEM_DESCRIPTION] nvarchar(200) NULL,
+    [WEIGHT] decimal(18,3) NULL,
+    [ITEM_UNIT_CODE] nvarchar(25) NULL,
+    [LOCATION] nvarchar(50) NULL,
+    [DO_NO] nvarchar(50) NULL,
+    [DO_QUANTITY] decimal(18,3) NULL,
+    [DO_UNIT_CODE] nvarchar(25) NULL,
+    CONSTRAINT PK_DESPATCH_TICKET_SUB PRIMARY KEY CLUSTERED ([PKKEY])
+);
+CREATE INDEX IX_DESPATCH_TICKET_SUB_DESPATCH_TICKET_REF_NO ON dbo.DESPATCH_TICKET_SUB ([DESPATCH_TICKET_REF_NO]);
+CREATE INDEX IX_DESPATCH_TICKET_SUB_DO_NO ON dbo.DESPATCH_TICKET_SUB ([DO_NO]);
+
+CREATE TABLE dbo.DAILY_DELIVERY_PLANNING
+(
+    [PKKEY] int NOT NULL,
+    [REMARKS] nvarchar(200) NULL,
+    [IS_ABSENT] bit NULL CONSTRAINT DF_DAILY_DELIVERY_PLANNING_IS_ABSENT DEFAULT (CONVERT([bit],(0))),
+    [BRING_FORWARD] datetime2(7) NULL,
+    [DELIVERY_DATE] datetime2(7) NULL,
+    [CREATOR_KEY] nvarchar(50) NULL,
+    [DATE_CREATED] datetime2(7) NULL,
+    [EDITOR_KEY] nvarchar(50) NULL,
+    [DATE_EDITED] datetime2(7) NULL,
+    [DESPATCH_TICKET_REF_NO] nvarchar(50) NULL,
+    CONSTRAINT PK_DAILY_DELIVERY_PLANNING PRIMARY KEY CLUSTERED ([PKKEY])
+);
+CREATE INDEX IX_DAILY_DELIVERY_PLANNING_DESPATCH_TICKET_REF_NO ON dbo.DAILY_DELIVERY_PLANNING ([DESPATCH_TICKET_REF_NO]);
+CREATE INDEX IX_DAILY_DELIVERY_PLANNING_DELIVERY_DATE ON dbo.DAILY_DELIVERY_PLANNING ([DELIVERY_DATE]);
+
+CREATE TABLE dbo.DAILY_DELIVERY_PLANNING_SUB
+(
+    [PKKEY] int NOT NULL,
+    [DAILY_DELIVERY_PLANNING_ID] int NOT NULL,
+    [FOC] nvarchar(50) NULL,
+    [WT_NO] nvarchar(50) NULL,
+    [AGRIBIO_PO] nvarchar(50) NULL,
+    [ESTATE_PO] nvarchar(50) NULL,
+    [TIME_IN] datetime2(7) NULL,
+    [TIME_OUT] datetime2(7) NULL,
+    [DESPATCH_TICKET_SUB_ID] int NULL,
+    [ACTUAL_QUANTITY] decimal(18,3) NULL,
+    [ACTUAL_UNIT_CODE] nvarchar(25) NULL,
+    [SITE_CODE] nvarchar(50) NULL,
+    CONSTRAINT PK_DAILY_DELIVERY_PLANNING_SUB PRIMARY KEY CLUSTERED ([PKKEY])
+);
+CREATE INDEX IX_DAILY_DELIVERY_PLANNING_SUB_DAILY_DELIVERY_PLANNING_ID ON dbo.DAILY_DELIVERY_PLANNING_SUB ([DAILY_DELIVERY_PLANNING_ID]);
+CREATE INDEX IX_DAILY_DELIVERY_PLANNING_SUB_DESPATCH_TICKET_SUB_ID ON dbo.DAILY_DELIVERY_PLANNING_SUB ([DESPATCH_TICKET_SUB_ID]);
+
+CREATE TABLE dbo.DESPATCH_TICKET_CONFIRMATION
+(
+    [PKKEY] int NOT NULL,
+    [DESPATCH_TICKET_REF_NO] nvarchar(50) NOT NULL,
+    [PROCESS_ID] nvarchar(20) NULL,
+    [STATUS] nvarchar(20) NOT NULL,
+    [POST_COUNT] int NULL CONSTRAINT DF_DESPATCH_TICKET_CONFIRMATION_POST_COUNT DEFAULT ((0)),
+    [LAST_POST_DATE] datetime2(7) NULL,
+    [POSTED_DATE] datetime2(7) NULL,
+    [HTTP_STATUS] int NULL,
+    [MESSAGE] nvarchar(500) NULL,
+    [REQUEST_JSON] nvarchar(max) NULL,
+    [RESPONSE_JSON] nvarchar(max) NULL,
+    [CREATOR_KEY] nvarchar(50) NULL,
+    [DATE_CREATED] datetime2(7) NULL,
+    [EDITOR_KEY] nvarchar(50) NULL,
+    [DATE_EDITED] datetime2(7) NULL,
+    CONSTRAINT PK_DESPATCH_TICKET_CONFIRMATION PRIMARY KEY CLUSTERED ([PKKEY])
+);
+CREATE INDEX IX_DESPATCH_TICKET_CONFIRMATION_DESPATCH_TICKET_REF_NO ON dbo.DESPATCH_TICKET_CONFIRMATION ([DESPATCH_TICKET_REF_NO]);
+
+COMMIT TRANSACTION;
+GO
+
+SET NOEXEC OFF;
+GO
+
+SELECT t.name AS table_name,
+       (SELECT COUNT(*) FROM sys.columns c WHERE c.object_id = t.object_id) AS column_count,
+       (SELECT COUNT(*) FROM sys.columns c WHERE c.object_id = t.object_id AND c.is_identity = 1) AS identity_columns
+FROM sys.tables t
+WHERE t.name IN (
+        'PURCHASE_ORDER', 'PURCHASE_ORDER_SUB',
+        'RAW_MATERIAL_PLANNING', 'RAW_MATERIAL_PLANNING_SUB',
+        'IMPORT_SCHEDULE_COSTING', 'IMPORT_SCHEDULE_COSTING_SUB',
+        'DESPATCH_TICKET', 'DESPATCH_TICKET_SUB',
+        'DAILY_DELIVERY_PLANNING', 'DAILY_DELIVERY_PLANNING_SUB',
+        'DESPATCH_TICKET_CONFIRMATION')
+ORDER BY t.name;

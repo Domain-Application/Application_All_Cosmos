@@ -8,10 +8,11 @@ Run on the app database (PROVIDER.SYS line 1). Every script is idempotent and st
 | `001_alter_profile_add_allcosmos_api.sql` | `profile.API_URL`, `API_USER`, `API_PASSWORD` | Now |
 | `002_alter_ticket_tables_add_allcosmos_fields.sql` | `API_REF_NO`, `API_UNIT`, `API_IN_OK`, `API_OUT_OK` on FIRST, WB, DESPATCH | Now |
 | `003_create_allcosmos_api_log_tables.sql` | `AcsApiRequestLog`, `AcsApiResponseLog` | Now |
-| `004_create_allcosmos_pick_views.sql` | `V_ACS_RECEIVING_REF`, `V_ACS_DESPATCH_DO` (James's queries) | After the website tables are synced in. Stops with an error if they are missing. |
+| `WB_Sync_1_Create_Tables.sql` | The 11 AllcosmosSystem tables the weighbridge reads (`PURCHASE_ORDER` ... `DESPATCH_TICKET_CONFIRMATION`), exactly as the web team defines them (`PKKEY` plain int, no identity). Data arrives later through Sync. **Run on each WB database, not on ALL_COSMOS.** Stops if any of the 11 tables already exists. | Once per WB database, before `004`. |
+| `004_create_allcosmos_pick_views.sql` | `V_ACS_RECEIVING_REF`, `V_ACS_DESPATCH_DO` (James's queries) | After `WB_Sync_1_Create_Tables.sql`. Stops with an error if the tables are missing. The lists stay empty until the Sync delivers rows. |
 | `005_add_allcosmos_bin_location.sql` | `API_BIN` on FIRST/WB/DESPATCH; `ACS_BIN_LOCATION` (bin pick list) | Any time after `002`. Then enter the site's CSL bin codes on menu 294 Set AllCosmos Bin Location. |
 | `006_detail_add_do_qty.sql` | `DO_QTY` (kg) on the detail tables FDATA, WBDATA, DBDATA, above PKKEY (field 24, PKKEY becomes 25). Rebuilds the three tables: **back up first**. Weighbridge-only, not sent to the API. | Any time. Install the new `menu.exe` only after it has run. |
-| `900_TEST_ONLY_load_website_test_data.sql` | Creates the 11 website tables with the UAT test rows (stand-in for the sync) | **Test databases only**, before `004`. Drop the tables (block at its end) before the real sync arrives. |
+| `900_TEST_ONLY_load_website_test_data.sql` | Creates the 11 website tables with the UAT test rows (stand-in for the sync) | **Test databases only.** It creates small stand-in versions of the 11 tables, so it clashes with `WB_Sync_1_Create_Tables.sql` (which stops if they exist). Use one or the other, never both; the real script is the one for production. |
 
 Before 002, check the three tables are real tables, not views (the script prints `type_desc` and
 skips a view).
