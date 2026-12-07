@@ -2,7 +2,7 @@
 
 The weighbridge app reports every weighing to the AllcosmosSystem website through four APIs.
 The source spec is James Toh's "AllcosmosSystem – Weighbridge Integration Guide" and Postman
-collection (email of 2026-11-26). That guide is the authority: this app implements exactly what
+collection (email of 2026-11-26; DO Time In / Time Out updated 2026-12-04, guide 3.3 / 4.4 / 4.5 / 5.3). That guide is the authority: this app implements exactly what
 those four APIs offer and nothing more (no cancel, no units other than KG/MT).
 
 ## What is sent, and when
@@ -11,8 +11,8 @@ those four APIs offer and nothing more (no cancel, no units other than KG/MT).
 |---|---|---|---|
 | Receiving, 1st weigh | `CSecurity::OnFirstWt()` after `AddNew()` on FIRST (IT1.CPP) | `POST /api/ticketin` | `ref_no`, `ticket_no`, `lorry_no`, `date_in` |
 | Receiving, 2nd weigh | `CSecurity::OnSecond()` after the ticket is saved to WB and the lines moved (IT2.CPP) | `POST /api/ticketout` | `ticket_no`, `date_out`, `received_qty`, `weighbridge_qty`, `supplier_delivery_qty` |
-| Despatch, 1st weigh | as receiving, FIRST with `[Print Counter]` = 2 | `POST /api/dotimein` | `do_no`, `date_in` |
-| Despatch, 2nd weigh | as receiving, saved to DESPATCH | `POST /api/dotimeout` | `do_no`, `date_out`, `actual_weight`, `actual_unit` |
+| Despatch, 1st weigh | as receiving, FIRST with `[Print Counter]` = 2 | `POST /api/dotimein` | `despatch_ticket_no`, `do_no`, `item_code`, `date_in` |
+| Despatch, 2nd weigh | as receiving, saved to DESPATCH | `POST /api/dotimeout` | `despatch_ticket_no`, `do_no`, `item_code`, `date_out`, `actual_weight`, `actual_unit` |
 
 The weighing is always saved first. The call comes after it and never stops the lorry.
 
@@ -21,6 +21,7 @@ The weighing is always saved first. The call comes after it and never stops the 
 | API field | Source |
 |---|---|
 | `ref_no` / `do_no` | `API_REF_NO`, picked or typed on the 1st-weigh screen ("AllCosmos Ref No." / "AllCosmos DO No.") |
+| `despatch_ticket_no` / `item_code` | `API_DESP_TICKET` / `API_ITEM_CODE` (sql/007), saved with the DO when the operator picks a line. A DO typed by hand gets them from `V_ACS_DESPATCH_DO` only when that DO has exactly one open line; otherwise the ticket is flagged N and the operator picks the line with Resend |
 | `ticket_no` | `TICKET` (K… receiving) |
 | `lorry_no` | `LORRY` |
 | `date_in` / `date_out` | `TIMEIN` / `TIMEOUT`, read with `CONVERT(varchar(19), …, 120)` → `yyyy-MM-dd HH:mm:ss` |
@@ -88,11 +89,18 @@ can be added later with Resend on the ticket screen.
    the integration off. Restart the app after a change. UAT: `https://allcosmos.domainsb.com.my/`. Production: to be given.
 3. Until `sql/004` exists, the "…" button says the list is not available; the operator types the
    Ref No / DO No.
-4. The pick lists leave out numbers already on a lorry in the yard (`FIRST.API_REF_NO`). The DO
-   list shows only DOs whose Delivery Date is today (James's query).
+4. The pick lists leave out lines already on a lorry in the yard (`FIRST`: the Ref No, or for
+   despatch the Despatch Ticket + DO No + Item). The DO list has one row per Despatch Ticket +
+   DO No + Item, since one DO can carry several items and each item is weighed on its own. It
+   shows only Delivery Date = today (James's query). The 1st-weigh screen shows the picked Item
+   and Despatch Ticket next to the DO No; the 2nd-weigh screen shows "DO No / Item".
 5. Run `sql/005`, then enter the site's CSL bin codes in **Table > 29 More Master Setup > 294 Set
    AllCosmos Bin Location** (code max 15 + description). Until `API_BIN` exists the 2nd-weigh
    screen hides the bin box.
+6. Run `sql/007` (Despatch Ticket + Item on FIRST/WB/DESPATCH) and run `sql/004` again (new DO
+   list) **before** installing the `menu.exe` of 2026-12-04: its DO list reads `ITEM_CODE` from the
+   new view. The website has refused a DO Time In / Time Out without `despatch_ticket_no` and
+   `item_code` since 2026-12-04, so older exes can no longer send them.
 
 `sql/900_TEST_ONLY_load_website_test_data.sql` creates the 11 website tables with test rows so that
 `sql/004` and the pick lists can be tried before the real sync exists. **Test databases only.**
@@ -154,6 +162,31 @@ Findings:
   screen stays on "Proceeding..." and the call is not sent (seen on a test PC without Crystal).
   Normal sites with Crystal are not affected; Resend covers a ticket left unsent.
 - The website's API Demo page has an API login written in its page source - reported to James.
+
+## Test results (UAT, 2026-12-04): Despatch Ticket + DO No + Item
+
+New UAT data: Despatch Ticket `WB-DT-1204A` with DO `900261204` on two items (FG000000ERPST50 and
+RM-MOP60E), and `WB-DT-1204B` with the same DO No on FG000000ERPST50; Daily Delivery Planning 15
+and 16, dated today. Receiving regression: PO `WB-PO-1204`, Ref No `WB-PO-1204-RM-MOP60E-1`.
+Debug build on `allcosmos suasa` (torry), after sql/007 and sql/004.
+
+| # | Case | Ticket | Result |
+|---|---|---|---|
+| 1 | DO list | - | 3 rows for DO 900261204 (one per ticket + item); a line already in the yard is left out |
+| 2 | DO Time In, line picked (A / FG) | C000002410 (WA8328) | Accepted, "(1 line)"; ticket holds DO, item, ticket |
+| 3 | DO Time In, other item of the same DO (A / RM) | C000002411 (ACST412) | Accepted, only that line |
+| 4 | DO typed by hand (3 open lines) | C000002412 (CCH4092) | Not sent; message "has 3 open lines ... Pick the line from the list"; ticket saved, flag N |
+| 5 | Resend of #4, line picked (B / FG) | C000002412 | Accepted; only ticket WB-DT-1204B updated (same DO No on two tickets) |
+| 6 | DO Time Out A / FG, 20.02 MT | C000002410 | Accepted; no Confirm DO yet (A still has a line open) |
+| 7 | DO Time Out A / RM, 10.01 MT | C000002411 | Accepted; Confirm DO for A run by the website (CSL refused the test ticket name: "Ticket too long (max 10)") |
+| 8 | DO Time Out B / FG, 15.05 MT | C000002412 | Accepted; Confirm DO for B run |
+| 9 | Website check | DDP 15 / 16 | Each line has its own Time In / Out and Actual Quantity (20.020 / 10.010 / 15.050 MT) |
+| 10 | Receiving regression: Ticket In + Ticket Out with bin | S000164724 (ACST413) | Both accepted; PO unit MT captured; 30 / 30 / 29 MT, `bin_location` BIN-TEST |
+
+Direct calls (no app): the old body with only `do_no` is refused ("despatch_ticket_no, item_code is
+required"); an item not on the DO is refused and the message lists the DO's items; Time Out
+without Time In is refused. CSL limits seen: Despatch Ticket max 10 characters, DO numeric max 9
+digits (test data only; real CSL tickets fit).
 
 ## Not done yet
 

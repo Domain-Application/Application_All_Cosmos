@@ -16,4 +16,8 @@ Email body (connection details):
 - Password (UAT test account): `1234` - kept here on Kelvin's instruction (private repo). Also in
   `profile.API_PASSWORD` of the test database. Production gets its own account; do not put that one in git.
 
+**Update 2026-12-04** (zip from the website side): DO Time In / DO Time Out now identify a delivery line by
+Despatch Ticket + DO No + Item (`despatch_ticket_no`, `do_no`, `item_code`, all required), because one DO can
+carry several items. Changed sections: 3.3, 4.4, 4.5, 5.3 (+ test list 5.6). Ticket In / Ticket Out unchanged.
+
 How the app implements it: `../ALLCOSMOS_API_INTEGRATION.md`. Test status and what is left: `../ACS_TEST_HANDOFF.md`.

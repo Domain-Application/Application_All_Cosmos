@@ -224,7 +224,7 @@ flowchart LR
 | Supplier Lot No. | 批号 | 输入 |
 | Remarks | 自由文字 | 输入 |
 | Container, Trailer | 集装箱号和拖车 | 集装箱由程序填写，拖车从拖车列表选择 |
-| AllCosmos Ref No（发货时为 DO No） | 这辆车在 AllcosmosSystem 里的采购订单 Ref No（收货）或送货单 DO No（发货） | 用 "..." 按钮从 AllCosmos 列表中选择，或输入；可选。在保存重量时发送到 AllcosmosSystem（[2.8](#28-集成)） |
+| AllCosmos Ref No（发货时为 DO No） | 这辆车在 AllcosmosSystem 里的采购订单 Ref No（收货）或送货单 DO No（发货）。发货时一笔是 Despatch Ticket + DO No + 料号：一个 DO 可以有几个料号，每个料号各自过磅；选中的料号和 Despatch Ticket 显示在输入框旁边 | 用 "..." 按钮从 AllCosmos 列表中选择，或输入；可选。手动输入的 DO 只有在只有一笔未完成的 line 时才发送，否则操作员用 Resend 选择那一笔。在保存重量时发送到 AllcosmosSystem（[2.8](#28-集成)） |
 | Prime Mover（号码、日期/时间、重量） | 牵引车头 | 车上有集装箱时，牵引车头号自动填入 |
 | 1st Weight (kg) | 毛重 | 自动，每四分之一秒从磅秤读取 |
 | Less wastage | 扣减框 | 输入（它**会**从净重中扣除） |
@@ -1271,11 +1271,11 @@ flowchart LR
 | 每次称重之后 | 照片复制到 `<BACKUP_PHOTO_FOLDER>\<key>\`，文件夹从 `logo` 表读取（`NVIEW.CPP:539`） | 10 个 JPEG 文件 | 无 | 缺少该列时立即返回 FALSE：脚本里的 `logo` 没有这一列，它在 `profile` 上（发现 14）；本地副本留着 |
 | 过磅单变更 | 库的文件变更日志表（`fc_*`） | 变更前后的记录 | `fc_wb`、`fc_wbdata`、`fc_despatch`、`fc_dbdata`、`fc_lorry` | 库 |
 | 保存第一次称重，收货（`CSecurity::OnFirstWt`，`IT1.CPP`） | AllcosmosSystem `POST <API_URL>/api/ticketin`，HTTP Basic 由程序自己发送（`AcsWeighbridgeApi.cpp`、`AcsTicketMapping.cpp`） | `ref_no`（`API_REF_NO`）、`ticket_no`、`lorry_no`、`date_in` | `AcsApiRequestLog`、`AcsApiResponseLog` | 只有 `isSuccess: true` 才算（网站即使出错也回答 HTTP 200）；标志 `API_IN_OK` 变为 `Y` 或 `N`，消息只显示一次并写入 `status<yymmdd>.trc`；称重从不被阻止 |
-| 保存第一次称重，发货 | `.../api/dotimein` | `do_no`（`API_REF_NO`）、`date_in` | 同上 | 同上 |
+| 保存第一次称重，发货 | `.../api/dotimein` | `despatch_ticket_no`（`API_DESP_TICKET`）、`do_no`（`API_REF_NO`）、`item_code`（`API_ITEM_CODE`）、`date_in` | 同上 | 同上；手动输入的 DO 在 `V_ACS_DESPATCH_DO` 里有多于一笔未完成的 line 时不发送（`API_IN_OK` = `N`） |
 | 保存第二次称重，收货（`CSecurity::OnSecond`，`IT2.CPP`） | `.../api/ticketout`；如果 Ticket In 从未被接受，会先发送它 | `ticket_no`、`date_out`、`received_qty`、`weighbridge_qty`、`supplier_delivery_qty`（kg 除以 PO 单位，只支持 KG 或 MT）、`bin_location`（`API_BIN`，不为空时） | 同上 | 单位未知或 Ref No 为空：不发送，`API_OUT_OK` = `N` |
-| 保存第二次称重，发货 | `.../api/dotimeout`；必要时先发送 DO Time In | `do_no`、`date_out`、`actual_weight`（净重 kg / 1000）、`actual_unit` `MT` | 同上 | 如果 In 失败，就不发送 Out；过磅单界面上的 **Resend to AllCosmos** 和菜单 **39 AllCosmos Resend Pending Tickets** 会重复同样的调用 |
+| 保存第二次称重，发货 | `.../api/dotimeout`；必要时先发送 DO Time In | `despatch_ticket_no`、`do_no`、`item_code`、`date_out`、`actual_weight`（这个料号的净重 kg / 1000）、`actual_unit` `MT` | 同上 | 如果 In 失败，就不发送 Out；过磅单界面上的 **Resend to AllCosmos** 和菜单 **39 AllCosmos Resend Pending Tickets** 会重复同样的调用 |
 
-没有 Ref No / DO No 的过磅单不会被发送；`profile.API_URL` 为空时什么都不发送。该 API 由 James Toh 的 *AllcosmosSystem - Weighbridge Integration Guide* 和 Postman 集合 *AllcosmosSystem - Weighbridge API (Normal Cases)*（`docs/allcosmos-spec/`）规定；选择列表来自 `V_ACS_RECEIVING_REF` 和 `V_ACS_DESPATCH_DO`。只属于地磅的字段 DO Qty 不在其中。详情见 `docs/ALLCOSMOS_API_INTEGRATION.md`。
+没有 Ref No / DO No 的过磅单不会被发送；`profile.API_URL` 为空时什么都不发送。该 API 由 James Toh 的 *AllcosmosSystem - Weighbridge Integration Guide* 和 Postman 集合 *AllcosmosSystem - Weighbridge API (Normal Cases)*（`docs/allcosmos-spec/`）规定；选择列表来自 `V_ACS_RECEIVING_REF` 和 `V_ACS_DESPATCH_DO`（每个 Despatch Ticket + DO No + 料号一行）。只属于地磅的字段 DO Qty 不在其中。详情见 `docs/ALLCOSMOS_API_INTEGRATION.md`。
 
 **没有其他集成。** 本仓库的代码里没有其他 REST 或厂商 API，没有电子发票、Telegram 调用、电子邮件、FTP、MyKad 读卡器或报表引擎。`libcurl`、`libxml2`、OpenSSL 和 `Microsoft.Data.SqlClient.SNI.dll` 是以二进制提交的；这里的 C++ 不直接调用 curl 或 libxml2。
 

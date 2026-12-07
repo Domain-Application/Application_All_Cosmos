@@ -84,8 +84,7 @@ void CIt1::DoOK()
             GetDlgItem(IDC_ACS_REFNO)->SetFocus();
             return;
         }
-        lset(df, "API_REF_NO", ref);
-        lset(df, "API_UNIT", ref == m_acsRefNo ? m_acsUnit : CString(""));
+        AcsSetRef(df, ref, m_acsPick);
     }
 
     int key = GetCheckedRadioButton(IDC_RADIO1,IDC_RADIO2);
@@ -263,8 +262,9 @@ void CSecurity::OnRadio2(BOOL LPR_Status, BOOL CNR_Status)
 
 void CIt1::OnAcsPick()
 {
-    if(AcsPickRefNo(iType==2, m_acsRefNo, m_acsUnit)) {
-        SetDlgItemText(IDC_ACS_REFNO, m_acsRefNo);
+    if(AcsPickRefNo(iType==2, m_acsPick)) {
+        SetDlgItemText(IDC_ACS_REFNO, m_acsPick.sRef);
+        if(iType==2) SetDlgItemText(IDC_ACS_ITEM, "Item " + m_acsPick.sItem + ", Despatch Ticket " + m_acsPick.sDespTicket);
     }
 }
 

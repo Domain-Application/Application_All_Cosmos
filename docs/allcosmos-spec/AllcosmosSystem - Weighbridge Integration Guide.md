@@ -42,7 +42,7 @@ CSL ──POST Despatch Ticket──▶ 网站（每个 ticket line 有一个 DO
                               ▼
             网站资料 sync 到 Weighing System（Despatch Ticket、Daily Delivery Planning）
                               ▼
-Weighing System：操作员选择 DO No
+Weighing System：操作员选择一个 Despatch Ticket 的 DO No + 料号（Item）
    第一磅 ──POST /api/dotimein──▶ 网站（记录进厂时间，更新 Lorry Que）
    第二磅 ──POST /api/dotimeout─▶ 网站（记录出厂时间、实际重量）
                               │ 当这张 Despatch Ticket 的所有 line 都有 Time Out，
@@ -55,9 +55,9 @@ Weighing System：操作员选择 DO No
 
 ## 2. Weighing System 要做的事（清单）
 
-1. 接收网站 sync 过来的资料（第 3 节），按第 3 节的条件列出**可以选择的** Planning line / Costing container / DO No。
+1. 接收网站 sync 过来的资料（第 3 节），按第 3 节的条件列出**可以选择的** Planning line / Costing container / Despatch Ticket + DO No + 料号。
 2. 进货：操作员选择一个 Ref No → 第一磅 call `ticketin` → 第二磅 call `ticketout`。
-3. 出货：操作员选择一个 DO No → 第一磅 call `dotimein` → 第二磅 call `dotimeout`。
+3. 出货：操作员选择一个 Despatch Ticket + DO No + 料号 → 第一磅 call `dotimein` → 第二磅 call `dotimeout`。
 4. `ticketout` 的三个数量**先换算成 PO line 的单位**再送（第 4.3 节）。
 5. 每次 call 都检查回复的 `isSuccess`；`false` 时把 `message` 显示给操作员，不要当作已完成。
 6. 记录每次的 request 和 response（出问题时双方对照）。
@@ -129,7 +129,7 @@ AND     container.DATE_OUT IS NULL
 - 有 `DATE_IN`、没有 `DATE_OUT` 的是“车在厂里”，等第二磅。
 - `DELIVERY_DATE` 给操作员参考，API 不检查日期。
 
-### 3.3 出货：可以选的 DO No
+### 3.3 出货：可以选的 Despatch Ticket + DO No + 料号
 
 | 表 | 用途 |
 |---|---|
@@ -165,8 +165,10 @@ AND     (confirmation.STATUS IS NULL OR confirmation.STATUS <> 'Posted')
 出货的规则：
 - **只有已经建立 Daily Delivery Planning 的 Despatch Ticket 才能过磅。** 只有 Despatch Ticket、没有 Planning 的 DO 会被 API 拒绝。
 - **只允许 Delivery Date = 今天的 DO 过磅。** 这个检查由 Weighing System 负责，API 不检查。
-- 同一个 DO No 可能出现在几个 line 上。API 按 DO No 一次更新所有这些 line，所以列表请按 `DO_NO` 合并成一行显示。
-- 一张 Despatch Ticket 可能有几个不同的 DO No，每个 DO No 要各自过磅（各自 call Time In / Time Out）。
+- **用 Despatch Ticket + DO No + 料号三个一起认一笔出货**（`DESPATCH_TICKET.REF_NO`、`DO_NO`、`ITEM_CODE`），三个都要送给 API：
+  - 同一个 DO No 下面会有**几个不同的料号**，每个料号各自过磅（各自 call Time In / Time Out，各自的实际重量）。
+  - 加上 Despatch Ticket 是多一层保险：万一不同的 Despatch Ticket 出现相同的 DO No，也不会对错。
+- 同一张 ticket 里，同一个 DO No + 料号只会有一个 line（CSL 送来重复的，网站会拒绝整张 ticket），所以上面查询的一行就是可以选的一笔。
 - Confirm DO 已经是 `Posted` 的 ticket 不能再改（API 会拒绝），不要列出来。
 
 ---
@@ -261,31 +263,39 @@ AND     (confirmation.STATUS IS NULL OR confirmation.STATUS <> 'Posted')
 
 ```json
 {
+    "despatch_ticket_no": "DO-TEST-TICKET",
     "do_no": "DO-TEST-01",
+    "item_code": "DO-TEST-ITEM-A",
     "date_in": "2026-10-27 08:00:00"
 }
 ```
 
 | 字段 | 必填 | 规则 |
 |---|---|---|
-| `do_no` | ✔ | 操作员选的 DO No。所有带这个 DO No 的 planning line 都会写入 Time In |
+| `despatch_ticket_no` | ✔ | 操作员选的 Despatch Ticket（`DESPATCH_TICKET.REF_NO`） |
+| `do_no` | ✔ | 这张 ticket 上的 DO No（`DESPATCH_TICKET_SUB.DO_NO`） |
+| `item_code` | ✔ | 这个 DO 上的料号（`DESPATCH_TICKET_SUB.ITEM_CODE`）。这个 line 写入 Time In |
 | `date_in` | ✔ | 第一磅时间，不能晚于已有的 Time Out |
 
 条件：
-- DO No 不在任何 Despatch Ticket → 失败 `DO No ... is not in any Despatch Ticket.`
-- 有 Despatch Ticket 但还没有 Daily Delivery Planning → 失败 `DO No ... is in Despatch Ticket ..., but its Daily Delivery Planning is not created yet.`
-- 这张 ticket 的 Confirm DO 已经 `Posted` → 失败 `The delivery of Despatch Ticket ... is already confirmed to CSL, so the Time In of DO No ... can no longer be changed.`
+- Despatch Ticket 不存在 → 失败 `Despatch Ticket ... is not found.`
+- 这张 ticket 没有这个 DO No → 失败 `Despatch Ticket ... has no DO No ....`
+- 这个 DO No 没有这个料号 → 失败 `DO No ... of Despatch Ticket ... has no line with Item ... (its items: ...).`（括号里列出这个 DO 有的料号）
+- 这张 ticket 还没有 Daily Delivery Planning → 失败 `Despatch Ticket ... has no Daily Delivery Planning yet.`
+- 这张 ticket 的 Confirm DO 已经 `Posted` → 失败 `The delivery of Despatch Ticket ... is already confirmed to CSL, so the Time In of DO No ... Item ... can no longer be changed.`
 - 可以重送，覆盖 Time In。
 
 网站同时更新 Lorry Que（排队画面）：那辆车标为已到达，并记录进厂时间。
 
-成功：`Time In of DO No DO-TEST-01 is saved (2 lines). Lorry Que ...`
+成功：`Time In of DO No DO-TEST-01 Item DO-TEST-ITEM-A of Despatch Ticket DO-TEST-TICKET is saved (1 line). Lorry Que ...`
 
 ### 4.5 第二磅（出货）：`POST /api/dotimeout`
 
 ```json
 {
+    "despatch_ticket_no": "DO-TEST-TICKET",
     "do_no": "DO-TEST-01",
+    "item_code": "DO-TEST-ITEM-A",
     "date_out": "2026-10-27 09:30:00",
     "actual_weight": 25040,
     "actual_unit": "KG"
@@ -294,23 +304,26 @@ AND     (confirmation.STATUS IS NULL OR confirmation.STATUS <> 'Posted')
 
 | 字段 | 必填 | 规则 |
 |---|---|---|
+| `despatch_ticket_no` | ✔ | 和 Time In 同一个 Despatch Ticket |
 | `do_no` | ✔ | 和 Time In 同一个 DO No |
+| `item_code` | ✔ | 和 Time In 同一个料号 |
 | `date_out` | ✔ | 第二磅时间。必须先有 Time In，而且不能早于 Time In |
-| `actual_weight` | ✔ | 实际重量，> 0，最多 3 位小数。会写到所有带这个 DO No 的 line |
+| `actual_weight` | ✔ | 这个料号的实际重量，> 0，最多 3 位小数 |
 | `actual_unit` | ✔ | `actual_weight` 的单位，必须是网站 Unit master 里有的代码，例如 `KG`、`MT` |
 
 条件：
-- 还没 Time In → 失败 `DO No ... has no Time In yet.`
+- 还没 Time In → 失败 `DO No ... Item ... of Despatch Ticket ... has no Time In yet.`
+- 找不到 ticket / DO No / 料号、没有 Planning → 失败（同 4.4）。
 - `date_out` 早于 Time In → 失败 `date_out cannot be earlier than the Time In ....`
 - `actual_unit` 不在 Unit master → 失败 `actual_unit '...' is not in the Unit master.`
 - Confirm DO 已经 `Posted` → 失败（同 4.4）。
 - Confirm DO 还没 `Posted` 之前可以重送，覆盖时间和重量。
 
 **网站之后做的事（Confirm DO 给 CSL）：**
-1. 当这次 Time Out 让这张 Despatch Ticket 的**所有** planning line 都有 Time Out 时（即最后一个 DO 出厂），网站 call CSL `Confirm_DO` 一次。
+1. 当这次 Time Out 让这张 Despatch Ticket 的**所有** planning line 都有 Time Out 时（即最后一个 DO + 料号出厂），网站 call CSL `Confirm_DO` 一次。
 2. 回复一样是 `isSuccess: true`，`message` 后半段写 Confirm DO 的结果，例如 `... Confirming the delivery of Despatch Ticket ... to CSL failed: <原因>`。
 3. 失败**不用 Weighing System 处理**，网站用户会在 Daily Delivery Planning 页面按 Repost。
-4. 成功（`Posted`）以后，这张 ticket 的所有 DO 都不能再 Time In / Time Out。
+4. 成功（`Posted`）以后，这张 ticket 的所有 DO / 料号都不能再 Time In / Time Out。
 
 ### 4.6 失败的格式错误（四个 API 共用）
 
@@ -364,11 +377,11 @@ AND     (confirmation.STATUS IS NULL OR confirmation.STATUS <> 'Posted')
 1. **模拟 CSL 发 Despatch Ticket**：打开 **API Demo** → **Despatch Ticket API (CSL)** 卡片。
    - **Ticket (cs_ticket)**：填新的编号，例如 `WB-DT-0001`。
    - 按 **Select First**：Site、Division、Lorry、Transporter、Vendor、Weight Unit 自动填上。
-   - Line 表格：每个 line 选 **Customer**、**Item**，填 **Weight**。**DO No** 可以自己填（例如 `WB-DO-0001`）；留空的话自动用 `DO-{cs_ticket}-{line}`，例如 `DO-WB-DT-0001-1`。想测试“一张 ticket 多个 DO”，就给不同 line 填不同 DO No；想测试“一个 DO 多个 line”，就给几个 line 填同一个 DO No。
+   - Line 表格：每个 line 选 **Customer**、**Item**，填 **Weight**。**DO No** 可以自己填（例如 `WB-DO-0001`）；留空的话自动用 `DO-{cs_ticket}-{line}`，例如 `DO-WB-DT-0001-1`。想测试“一张 ticket 多个 DO”，就给不同 line 填不同 DO No；想测试“一个 DO 多个料号”，就给几个 line 填同一个 DO No、选不同 Item；想测试“不同 ticket 同一个 DO No”，就再发一张新 ticket，line 填同一个 DO No。
    - 按 **Send**。
 2. **建立 Daily Delivery Planning**：打开 **Despatch → Despatch Ticket**，找到刚才的 ticket，按右边 **⋮** → **Create Daily Delivery Planning**。
 3. 在 Planning 页面：**Delivery Date 填今天**（不填的话 Weighing System 按规则不能选它）。每个 line 的 **Site** 可以改。按 **Save**。
-4. 资料 sync 到 Weighing System 后，就可以选这个 DO No 来测试 DO Time In / DO Time Out。
+4. 资料 sync 到 Weighing System 后，就可以选这张 ticket 的 DO No + 料号来测试 DO Time In / DO Time Out。
 5. 结果可以在 **Despatch → Daily Delivery Planning**（line 的 Time In / Time Out / Actual Quantity）和 **Despatch → Lorry Que**（今天的车）看到。
 
 ### 5.4 检查结果
@@ -386,7 +399,7 @@ AND     (confirmation.STATUS IS NULL OR confirmation.STATUS <> 'Posted')
 
 1. 导入 `AllcosmosSystem - Weighbridge API (Normal Cases).postman_collection.json`。
 2. Collection → **Variables**：`baseUrl` 填测试网址，`username` / `password` 填我们给的账号。
-3. 把 body 里的 `ref_no`、`ticket_no`、`do_no`、时间换成你在第 5.1–5.3 节做的资料，按顺序送：1 Ticket In → 2 Ticket Out → 3 DO Time In → 4 DO Time Out。
+3. 把 body 里的 `ref_no`、`ticket_no`、`despatch_ticket_no`、`do_no`、`item_code`、时间换成你在第 5.1–5.3 节做的资料，按顺序送：1 Ticket In → 2 Ticket Out → 3 DO Time In → 4 DO Time Out。
 4. 每个 request 的 Description 写着字段规则和预期的回复。
 
 ### 5.6 建议的测试项目
@@ -405,9 +418,12 @@ AND     (confirmation.STATUS IS NULL OR confirmation.STATUS <> 'Posted')
 出货：
 1. 正常：DO Time In → DO Time Out，Daily Delivery Planning 和 Lorry Que 看到值。
 2. 一张 ticket 两个 DO：第一个 DO Time Out 后不会 Confirm DO；第二个 DO Time Out 后 message 才写 Confirm DO 的结果。
-3. 没有 Time In 就 Time Out → 失败。
-4. `actual_unit` 乱填（例如 `XYZ`）→ 失败。
-5. 只有 Despatch Ticket、还没建 Daily Delivery Planning 的 DO → 失败。
+3. 一个 DO 两个料号：各自 Time In / Time Out，只更新自己料号的 line；两个料号都 Time Out 后才 Confirm DO。
+4. 两张 ticket 同一个 DO No：各自过磅，只更新送出的那张 ticket。
+5. 没有 Time In 就 Time Out → 失败。
+6. `actual_unit` 乱填（例如 `XYZ`）→ 失败。
+7. 只有 Despatch Ticket、还没建 Daily Delivery Planning 的 DO → 失败。
+8. 料号不在这个 DO 上 → 失败，message 列出这个 DO 有的料号。
 
 ---
 

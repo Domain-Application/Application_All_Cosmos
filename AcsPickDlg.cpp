@@ -55,6 +55,7 @@ void CAcsPickDlg::OnOK()
     if (row < 0) return;
     m_pick1 = m_list.GetItemText(row, 0);
     m_pick2 = m_list.GetItemText(row, 1);
+    m_pick3 = m_list.GetItemText(row, 2);
     CDialog::OnOK();
 }
 

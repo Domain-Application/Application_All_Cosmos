@@ -8,6 +8,7 @@
 //Notes: docs/CPP_PROGRAMMING_NOTES.md.
 
 #include "fedit.h"
+#include "AcsTicketMapping.h"
 /////////////////////////////////////////////////////////////////////////////
 // CIt1 dialog
 
@@ -19,7 +20,7 @@ public:
 	 virtual void LoadImages();     
 	 int iType;
      CString m_contno,m_vehicle,m_tt;
-     CString m_acsRefNo, m_acsUnit;     // AllCosmos Ref No / DO No and PO unit from the pick list
+     SAcsRef m_acsPick;                 // AllCosmos line from the pick list
 	 void DoOK();
 
 // Dialog Data

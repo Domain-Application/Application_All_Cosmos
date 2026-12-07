@@ -41,9 +41,10 @@ static CString Ticket(DB* df)
     return Trimmed(df->dat[TICKET]);
 }
 
-// Writes the value to the buffer and straight to the saved row.
+// Writes the value to the buffer and straight to the saved row; skipped when the column is missing.
 static void SetTicketField(DB* df, const char* szField, const CString& sValue)
 {
+    if (GetDbFieldNo(df, szField) <= 0) return;
     lset(df, szField, sValue);
     CString s;
     s.Format("update [%s] set [%s] = %s where TICKET = %s", df->name, szField,
@@ -120,6 +121,41 @@ static BOOL Post(DB* df, const char* szFlag, const char* szWhat, const char* szE
     return Outcome(df, szFlag, szWhat, r.bSuccess, r.sMessage);
 }
 
+static void PutRef(DB* df, const SAcsRef& r, BOOL bToRow)
+{
+    const char* names[4] = { "API_REF_NO", "API_UNIT", "API_ITEM_CODE", "API_DESP_TICKET" };
+    const CString* values[4] = { &r.sRef, &r.sUnit, &r.sItem, &r.sDespTicket };
+    for (int i = 0; i < 4; i++) {
+        if (bToRow) SetTicketField(df, names[i], *values[i]);
+        else lset(df, names[i], *values[i]);
+    }
+}
+
+// despatch_ticket_no / do_no / item_code. A DO typed by hand gets its Despatch Ticket + Item
+// from V_ACS_DESPATCH_DO, but only when the DO has exactly one open line there.
+static BOOL AddDespatchKeys(DB* df, CString& f, CString& sErr)
+{
+    CString sDo = TicketText(df, "API_REF_NO");
+    CString sTicket = TicketText(df, "API_DESP_TICKET"), sItem = TicketText(df, "API_ITEM_CODE");
+    if (sTicket.IsEmpty() || sItem.IsEmpty()) {
+        CString sFrom = " from V_ACS_DESPATCH_DO where DO_NO = " + SqlQuote(sDo);
+        int nLines = ObjectExists("views", "V_ACS_DESPATCH_DO") ? atoi(SqlText("select count(*)" + sFrom)) : 0;
+        if (nLines != 1) {
+            sErr.Format("DO No %s has %d open lines in the AllCosmos list, so its Despatch Ticket and Item are not known. Pick the line from the list.",
+                (LPCTSTR)sDo, nLines);
+            return FALSE;
+        }
+        sTicket = Trimmed(SqlText("select min(DESPATCH_TICKET)" + sFrom));
+        sItem = Trimmed(SqlText("select min(ITEM_CODE)" + sFrom));
+        SetTicketField(df, "API_DESP_TICKET", sTicket);
+        SetTicketField(df, "API_ITEM_CODE", sItem);
+    }
+    AcsJsonString(f, "despatch_ticket_no", sTicket);
+    AcsJsonString(f, "do_no", sDo);
+    AcsJsonString(f, "item_code", sItem);
+    return TRUE;
+}
+
 BOOL AcsSendIn(DB* df)
 {
     if (!AcsIsActive(df)) return TRUE;
@@ -130,9 +166,9 @@ BOOL AcsSendIn(DB* df)
         return Outcome(df, "API_IN_OK", szWhat, FALSE, bDespatch ? "DO No is blank." : "Ref No is blank.");
     }
 
-    CString f;
+    CString f, sErr;
     if (bDespatch) {
-        AcsJsonString(f, "do_no", sRef);
+        if (!AddDespatchKeys(df, f, sErr)) return Outcome(df, "API_IN_OK", szWhat, FALSE, sErr);
         AcsJsonString(f, "date_in", SqlDateTime(df, "TIMEIN"));
         return Post(df, "API_IN_OK", szWhat, "dotimein", f);
     }
@@ -167,9 +203,9 @@ BOOL AcsSendOut(DB* df)
     }
 
     compute_weight(df, df->sub);    // m[2]/m[5] = 1st/2nd weight, m[11] = nett, m[0] = supplier wt (kg)
-    CString f;
+    CString f, sErr;
     if (bDespatch) {
-        AcsJsonString(f, "do_no", TicketText(df, "API_REF_NO"));
+        if (!AddDespatchKeys(df, f, sErr)) return Outcome(df, "API_OUT_OK", szWhat, FALSE, sErr);
         AcsJsonString(f, "date_out", SqlDateTime(df, "TIMEOUT"));
         AcsJsonNumber(f, "actual_weight", m[11] / 1000.0);   // MT: the website's Unit master has no KG
         AcsJsonString(f, "actual_unit", "MT");
@@ -195,7 +231,7 @@ BOOL AcsSendOut(DB* df)
     return Post(df, "API_OUT_OK", szWhat, "ticketout", f);
 }
 
-BOOL AcsPickRefNo(BOOL bDespatch, CString& sRefNo, CString& sUnit)
+BOOL AcsPickRefNo(BOOL bDespatch, SAcsRef& r)
 {
     const char* szView = bDespatch ? "V_ACS_DESPATCH_DO" : "V_ACS_RECEIVING_REF";
     if (!ObjectExists("views", szView)) {
@@ -206,12 +242,15 @@ BOOL AcsPickRefNo(BOOL bDespatch, CString& sRefNo, CString& sUnit)
     // All columns as text (CAcsPickDlg shows them as they are); numbers already on a lorry in the yard are left out.
     CAcsPickDlg dlg;
     if (bDespatch) {
-        dlg.m_title = "AllCosmos DO No. (Delivery Date today)";
+        dlg.m_title = "AllCosmos DO No. + Item (Delivery Date today)";
         dlg.m_sql =
-            "select DO_NO [DO No], isnull(ITEM_UNIT_CODE, '') [Unit], DESPATCH_TICKET [Despatch Ticket], isnull(LORRY_PLATE_NO, '') [Lorry],"
-            " isnull(CUSTOMER_NAME, '') [Customer], isnull(ITEM_DESCRIPTION, '') [Item], cast(WEIGHT as varchar(20)) [Weight],"
-            " cast(LINES as varchar(5)) [Lines] from V_ACS_DESPATCH_DO"
-            " where DO_NO not in (select API_REF_NO from [first] where API_REF_NO is not null) order by DO_NO";
+            "select DO_NO [DO No], isnull(ITEM_CODE, '') [Item], DESPATCH_TICKET [Despatch Ticket], isnull(ITEM_DESCRIPTION, '') [Description],"
+            " isnull(LORRY_PLATE_NO, '') [Lorry], isnull(CUSTOMER_NAME, '') [Customer], isnull(cast(WEIGHT as varchar(20)), '') [Weight],"
+            " isnull(ITEM_UNIT_CODE, '') [Unit] from V_ACS_DESPATCH_DO v";
+        dlg.m_sql += GetDbFieldNo(&first, "API_ITEM_CODE") > 0
+            ? " where not exists (select 1 from [first] f where f.API_REF_NO = v.DO_NO and f.API_ITEM_CODE = v.ITEM_CODE and f.API_DESP_TICKET = v.DESPATCH_TICKET)"
+            : " where DO_NO not in (select API_REF_NO from [first] where API_REF_NO is not null)";
+        dlg.m_sql += " order by DO_NO, ITEM_CODE, DESPATCH_TICKET";
     }
     else {
         dlg.m_title = "AllCosmos Ref No. (Raw Material Planning / Import Schedule & Costing)";
@@ -223,9 +262,28 @@ BOOL AcsPickRefNo(BOOL bDespatch, CString& sRefNo, CString& sUnit)
             " where REF_NO not in (select API_REF_NO from [first] where API_REF_NO is not null) order by DELIVERY_DATE, REF_NO";
     }
     if (dlg.DoModal() != IDOK || dlg.m_pick1.IsEmpty()) return FALSE;
-    sRefNo = dlg.m_pick1;
-    sUnit = bDespatch ? CString("") : dlg.m_pick2;
+    r = SAcsRef();
+    r.sRef = dlg.m_pick1;
+    if (bDespatch) {
+        r.sItem = dlg.m_pick2;
+        r.sDespTicket = dlg.m_pick3;
+    }
+    else r.sUnit = dlg.m_pick2;
     return TRUE;
+}
+
+void AcsSetRef(DB* df, const CString& sTyped, const SAcsRef& picked)
+{
+    SAcsRef r;
+    r.sRef = sTyped;
+    if (sTyped == picked.sRef) r = picked;
+    PutRef(df, r, FALSE);
+}
+
+CString AcsRefText(DB* df)
+{
+    CString sRef = TicketText(df, "API_REF_NO"), sItem = TicketText(df, "API_ITEM_CODE");
+    return (AcsIsDespatch(df) && !sItem.IsEmpty()) ? sRef + " / " + sItem : sRef;
 }
 
 static const char szNoBinTable[] = "The AllCosmos bin list (ACS_BIN_LOCATION) is not set up yet: run sql/005.";
@@ -273,7 +331,7 @@ CString AcsStatusText(DB* df)
 {
     if (Ticket(df).IsEmpty()) return "";
     BOOL bDespatch = AcsIsDespatch(df);
-    CString s, sRef = TicketText(df, "API_REF_NO");
+    CString s, sRef = AcsRefText(df);
     s.Format("%s: %s", bDespatch ? "DO No" : "Ref No", sRef.IsEmpty() ? "(blank)" : (LPCTSTR)sRef);
     if (!bDespatch && AcsHasBin(df)) s += "   Bin: " + TicketText(df, "API_BIN");
     s += "\n1st: " + FlagText(df, "API_IN_OK");
@@ -294,11 +352,10 @@ static void OfferNewRefNo(DB* df)
     BOOL bDespatch = AcsIsDespatch(df);
     CString sMsg;
     sMsg.Format("Ticket %s, lorry %s: %s is '%s'.\n\nPick a different one from the AllCosmos list?",
-        (LPCTSTR)Ticket(df), (LPCTSTR)Trimmed(df->dat[LORRY]), bDespatch ? "DO No" : "Ref No", (LPCTSTR)TicketText(df, "API_REF_NO"));
-    CString sRef, sUnit;
-    if (AfxMessageBox(sMsg, MB_YESNO | MB_ICONQUESTION) == IDYES && AcsPickRefNo(bDespatch, sRef, sUnit)) {
-        SetTicketField(df, "API_REF_NO", sRef);
-        SetTicketField(df, "API_UNIT", sUnit);
+        (LPCTSTR)Ticket(df), (LPCTSTR)Trimmed(df->dat[LORRY]), bDespatch ? "DO No" : "Ref No", (LPCTSTR)AcsRefText(df));
+    SAcsRef r;
+    if (AfxMessageBox(sMsg, MB_YESNO | MB_ICONQUESTION) == IDYES && AcsPickRefNo(bDespatch, r)) {
+        PutRef(df, r, TRUE);
     }
 }
 
