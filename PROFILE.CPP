@@ -48,6 +48,21 @@ END_MESSAGE_MAP()
 void CProfile::ShowInformation()
 {
     CStaff::ShowInformation();
+    ShowApiBoxes();
+}
+
+// IDC_EDIT24-26 are bound to fields 24-26. Show the AllcosmosSystem group only when the live table has
+// API_URL, API_USER, API_PASSWORD at exactly those positions (sql/001), else the boxes would show other columns.
+void CProfile::ShowApiBoxes()
+{
+    BOOL bOk = GetDbFieldNo(df, "API_URL") == 24 && GetDbFieldNo(df, "API_USER") == 25
+            && GetDbFieldNo(df, "API_PASSWORD") == 26;
+    static const UINT ids[] = { IDC_ACS_PROF_GROUP, IDC_ACS_PROF_URL_L, IDC_ACS_PROF_USER_L, IDC_ACS_PROF_PWD_L,
+                                IDC_EDIT24, IDC_EDIT25, IDC_EDIT26 };
+    for(int i = 0; i < sizeof(ids) / sizeof(ids[0]); i++) {
+        CWnd *p = GetDlgItem(ids[i]);
+        if(p) p->ShowWindow(bOk ? SW_SHOW : SW_HIDE);
+    }
 }
 
 

@@ -301,7 +301,7 @@ flowchart LR
 
 - **Camera Profile**（38）：摄像头列表（库界面）。
 - **Weighbridge Profile**（37）：地磅号、名称、ADAM IP 地址、电脑名称、传感器 1 和传感器 2 的点号，以及两个 ANPR 端口。栏杆和线圈点、双向模式和手动设置的勾选框及其两个按钮在对话框里，但是隐藏的。
-- **Company Profile**（35）：公司代码、地址行、重量服务器电脑名称、输出文本文件名、**Update Company No**。AllcosmosSystem 连接（`API_URL`、`API_USER`、`API_PASSWORD`）存放在 `profile`（sql/001），没有界面，用 SQL 填写。相关界面：**29 4 Set AllCosmos Bin Location**（料位选择列表）和 **39 AllCosmos Resend Pending Tickets**。
+- **Company Profile**（35）：公司代码、地址行、重量服务器电脑名称、输出文本文件名、**Update Company No**。**AllcosmosSystem website link** 组：**API URL**（基础地址；为空即关闭）、**API User** 和 **Password**（掩码显示）；只有运行过脚本 `sql/001` 之后才显示该组（`profile` 的第 24 至 26 个字段）。相关界面：**29 4 Set AllCosmos Bin Location**（料位选择列表）和 **39 AllCosmos Resend Pending Tickets**。
 - **Reset Database**（36）："Please key in reset password"；**Reset All Data Files**；**Clean Report Files Only** 按钮存在但是隐藏的。
 
 ### 报表列表
@@ -788,7 +788,7 @@ flowchart TB
 
 ### 2.3.7 公司、地磅和摄像头资料（`profile`、`weighbridge`、`camera`）
 
-**`profile`**（脚本 `PROFILE.sql`；枚举 `profile`，`MENU.H:179-181`）：一行记录，界面 `CProfile`（`IDD_PROFILE`，标题 "Company Profile"，`AdminProfileDb`，`MAIN.CPP:55-64`，带 `OneRecordOnly`）。`CODE` NVARCHAR(10) PK（公司代码）、`ADD1..ADD3` NVARCHAR(80)、库的 `User Field 1..4` NVARCHAR(50)（枚举名 `Pro_WtServer`、`Pro_OutputTxtName`、`Pro_STTIME`、`Pro_MinWt`）、`stable`、`zero`、`SW`、`DRIVER` BIT NOT NULL（库的标志）、`BACKUP_PHOTO_FOLDER`、`EXPORT_PDF_FOLDER` NVARCHAR(110)、`TOLERANCE_RANGE` DECIMAL(18)、`IS_SECONDARY_SERVER`、`ENABLE_SECONDARY_SERVER` BIT。对话框只显示代码、三行地址、重量服务器电脑名称和输出文本文件名；最后四列**不在界面上，本代码也不读取**。**Update Company No** 询问一个注册号并运行 `Update profile set [CODE] = ...`（`PROFILE.CPP:92-107`）；**Set GWST** 的处理函数是空的（`:109`）。
+**`profile`**（脚本 `PROFILE.sql`；枚举 `profile`，`MENU.H:179-181`）：一行记录，界面 `CProfile`（`IDD_PROFILE`，标题 "Company Profile"，`AdminProfileDb`，`MAIN.CPP:55-64`，带 `OneRecordOnly`）。`CODE` NVARCHAR(10) PK（公司代码）、`ADD1..ADD3` NVARCHAR(80)、库的 `User Field 1..4` NVARCHAR(50)（枚举名 `Pro_WtServer`、`Pro_OutputTxtName`、`Pro_STTIME`、`Pro_MinWt`）、`stable`、`zero`、`SW`、`DRIVER` BIT NOT NULL（库的标志）、`BACKUP_PHOTO_FOLDER`、`EXPORT_PDF_FOLDER` NVARCHAR(110)、`TOLERANCE_RANGE` DECIMAL(18)、`IS_SECONDARY_SERVER`、`ENABLE_SECONDARY_SERVER` BIT。对话框只显示代码、三行地址、重量服务器电脑名称和输出文本文件名；最后四列**不在界面上，本代码也不读取**。脚本 `sql/001` 在表末尾追加 `API_URL` NVARCHAR(500)、`API_USER` NVARCHAR(50) 和 `API_PASSWORD` NVARCHAR(50)（在正式表中是第 24 至 26 个字段，位于审计列之后）；只有它们恰好位于这些位置时，对话框才在 *AllcosmosSystem website link* 组里显示它们（`IDC_EDIT24` 至 `IDC_EDIT26`，`CProfile::ShowApiBoxes`，`PROFILE.CPP`）。**Update Company No** 询问一个注册号并运行 `Update profile set [CODE] = ...`（`PROFILE.CPP:92-107`）；**Set GWST** 的处理函数是空的（`:109`）。
 
 **`weighbridge`**（脚本 `weighbridge.sql`；枚举 `WEIGHBRIDGE`，`MENU.H:156-163`）：每条车道一行。界面 `IDD_WEIGHBRIDGE`，`CWeighbridge`（`weighbridge.CPP`），由菜单 37 打开。车道电脑按 `COMPUTER_NAME` 找到自己的那一行（`MENU.CPP:201-223`）。
 
@@ -1287,7 +1287,7 @@ flowchart LR
 - **固定的文件夹和文件**：图片 `c:\data`（`NVIEW.CPP:329`），备份 `C:\Backup`（按钮标题），文本日志 `status<yymmdd>.trc`（`NVIEW.CPP:55-62`、`:575-586`）、`<port name>_lpr.xml`（`:142`）、`ctrl.log`（`ADAM.CPP:20`）、`pref.log`（库）、库的 `trc` 日志。
 - **写死的阈值**：重量至少 1,000 kg（`SECURITY.CPP:307`）；稳定 = 5 次读数相差不超过 20 kg（`:237-239`）；单独的牵引车头 5,000 到 10,000 kg（`PMWeighing.cpp:211-219`、`:258-266`）；主管级别 9，过磅单重量编辑级别 10，管理员级别 99；重量灯在 30 kg 以上（`NVIEW.CPP:376`）；传感器触发时间在 500 kg 以上（`SENSOR.CPP:47`）；栏杆重试 12 次（`BARRIER.CPP:18`）；推送缓冲 100,000 个字符（`NVIEW.CPP:77`）；ISAPI 回复 2 MB 且只解析 20,000 个字符（`SECURITY.CPP:477`、`:490`）；PLC 超时 2,000 毫秒，模拟器端口 5001（`ADAM.CPP:27-31`、`CLIENT.CPP:21`）；`Print Counter` 1 为收货，2 为发货。
 - **Debug 与 Release**：Debug 使用 PLC 模拟器（`ADAMSimulator = 1`，`MAINFRM.CPP:45-49`），预览 Crystal 报表（`MENU.CPP:189-198`），并用测试车牌替换 "unknown"（`MENU.CPP:392-397`、`TriggerLPR.cpp`）。在五台指定的开发电脑上，模拟器也被强制打开（`MAINFRM.CPP:50-58`）。
-- **AllcosmosSystem**：`profile.API_URL`（只填基础地址）、`API_USER`、`API_PASSWORD`（明文，和摄像头登录一样；用 SQL 填写，见 `sql/README.md`）；URL 为空即关闭集成（`AcsWeighbridgeApi.cpp`）。
+- **AllcosmosSystem**：`profile.API_URL`（只填基础地址）、`API_USER`、`API_PASSWORD`（明文，和摄像头登录一样；在 Company Profile（菜单 35）里设置，或用 SQL，见 `sql/README.md`）；URL 为空即关闭集成（`AcsWeighbridgeApi.cpp`）。
 - **起设置作用的表**：`profile`（公司、重量服务器名称、输出文件、AllcosmosSystem 连接）、`weighbridge`（PLC 点、ANPR 端口、传感器、模式）、`camera` / `camera2`、`ticketno`（流水号）、`packing`、`tolerant`、`unit`、`container`、`trailer`。
 - **资料标志 `PF_*`**：这份代码里一个都没有使用。**存在但未使用的列：** `profile.TOLERANCE_RANGE`、`IS_SECONDARY_SERVER`、`ENABLE_SECONDARY_SERVER`，`profile.BACKUP_PHOTO_FOLDER` 和 `EXPORT_PDF_FOLDER` 没有被读取（照片复制读取的是 `logo.BACKUP_PHOTO_FOLDER`）。
 

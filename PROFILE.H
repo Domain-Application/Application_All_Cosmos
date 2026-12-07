@@ -17,6 +17,7 @@ class CProfile : public CStaff
 public:
     CProfile(UINT IDD,DB *pdf,int Idx,CWnd* pParent = NULL);   // standard constructor
     virtual void ShowInformation();
+    void ShowApiBoxes();
 
 // Dialog Data
     //{{AFX_DATA(CProfile)

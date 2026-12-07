@@ -40,6 +40,7 @@ module.exports = function guide() {
     ['Resend list', 'Menu **3. Utility** > **39 AllCosmos Resend Pending Tickets**.'],
     ['AllCosmos status of one ticket, and its Resend button', 'Menu **1. Weighing** > **11 Receiving Weighing**, **12 Despatch Weighing** (completed tickets) or **16 First Weighing** (lorries in the yard). Open the ticket.'],
     ['Bin Location list (support)', 'Menu **2. Table** > **29 More Master Setup** > **294 Set AllCosmos Bin Location**.'],
+    ['Website connection: address, user, password (IT)', 'Menu **3. Utility** > **35 Company Profile**, group **AllcosmosSystem website link**.'],
   ], [3.2, 6.8]);
   b.callout('tip', 'Key in the lorry plate without spaces (CCH4092, not CCH 4092). The program keeps plates without spaces; with a space it does not find the lorry in the yard and opens a new 1st weigh.');
 
@@ -124,21 +125,21 @@ module.exports = function guide() {
   b.steps([
     'Install the new weighbridge program on every weighbridge PC.',
     'IT runs the AllCosmos set-up scripts supplied with the update (folder **sql**, scripts 001, 002 and 003) on the site database. They add the new fields and the message log; they do not change existing weighings.',
-    'IT enters the three connection settings in the site\'s profile settings: the website address, the API user and the API password. The website team gives the user and password for the live site (the test site is https://allcosmos.domainsb.com.my/).',
+    'IT enters the three connection settings on **3. Utility** > **35 Company Profile**, in the group **AllcosmosSystem website link**: the website address (API URL), the API User and the Password. Press Save. The website team gives the user and password for the live site (the test site is https://allcosmos.domainsb.com.my/).',
     'Once the website data is copied into the site database (the data sync), IT runs script **004**. Until then the **...** button says the list is not available and operators type the Ref No / DO No.',
     'IT runs script **005** (Bin Location). Then support enters the site\'s CSL bin codes in **294 Set AllCosmos Bin Location** (Chapter 10). Ask the CSL user for the exact codes.',
     'IT runs script **006** (DO Qty on the delivery lines). It rebuilds the three delivery-line tables, so IT takes a database backup first.',
     'Restart the weighbridge program.',
     'Test with one receiving and one despatch lorry and check the website (Chapter 8).',
   ]);
-  b.callout('warn', ['Keep the API password out of e-mails, documents and shared folders.', 'The connection settings are not on a screen yet; only IT can change them.']);
+  b.callout('warn', ['Keep the API password out of e-mails, documents and shared folders.', 'Only IT should change the connection settings. A blank API URL switches the link off.']);
   b.callout('note', 'Leaving the website address blank switches the link off. The program then works exactly as before, without the AllCosmos box.');
 
   b.H1('10. Looking After the Link (Support / IT)');
   b.table(['Situation', 'What to do'], [
     ['Every day', 'Check that **39 AllCosmos Resend Pending Tickets** is empty on every weighbridge. Resend or follow up what is left.'],
     ['The Ref No / DO list is empty', 'Check on the website that the planning line exists (for despatch: Delivery Date = today) and that the data sync to the site database is running. Operators can type the number meanwhile.'],
-    ['Every ticket is refused with "Invalid username or password."', 'The API password was changed or has expired. IT enters the new one in the profile settings and restarts the program; then resend the tickets.'],
+    ['Every ticket is refused with "Invalid username or password."', 'The API password was changed or has expired. IT enters the new one on Company Profile (35) and restarts the program; then resend the tickets.'],
     ['"No answer from ..."', 'The weighbridge PC cannot reach the website (network, internet, website down). Check the connection, then resend.'],
     ['Website says the GRN to CSL failed: "Bin Location can\'t be blank"', 'The ticket was saved without a bin. Open it (11 Receiving Weighing), press **Resend to AllCosmos** and pick the bin.'],
     ['Website says the GRN to CSL failed for another reason (for example a bin or supplier CSL does not know)', 'The weighbridge part is done. The website team fixes the data and reposts the GRN on the website; nothing to do on the weighbridge.'],
@@ -164,7 +165,7 @@ module.exports = function guide() {
     ['Bin Location is blank. CSL needs it for the GRN. Save anyway? ...', 'Receiving 2nd weigh without a bin. Answer No and pick the bin.'],
     ['Ticket ...: Bin Location is blank and CSL needs it for the GRN. Pick one now?', 'Shown during Resend. Yes = pick the bin before sending.'],
     ['The AllCosmos bin list (ACS_BIN_LOCATION) is not set up yet: run sql/005.', 'Script 005 has not been run on this site. Call support (Chapter 9).'],
-    ['AllCosmos API is not set up: run sql/001-003 and fill in API URL, user and password in the profile table.', 'The link is switched off on this site. Call support (Chapter 9).'],
+    ['AllCosmos API is not set up: run sql/001-003 and enter the API URL, user and password on Company Profile (menu 35).', 'The link is switched off on this site. Call support (Chapter 9).'],
   ], [5, 5]);
 
   return b.build({ company: 'ALL COSMOS INDUSTRIES SDN BHD', system: 'Weighing System', version: '1.0',

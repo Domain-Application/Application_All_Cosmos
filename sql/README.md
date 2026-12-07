@@ -19,7 +19,10 @@ skips a view).
 
 ## Turn the integration on
 
-Fill the values in (do not save the password in any file or in git):
+Easiest: **Utility > 35 Company Profile**, group *AllcosmosSystem website link*: type the API URL, API User and
+Password and Save. The group shows only after script `001` has run (the three columns must be fields 24 to 26 of
+`profile`; the check query at the end of `001` shows their positions). Or fill the values in by SQL
+(do not save the password in any file or in git):
 
 ```sql
 update profile set API_URL = 'https://allcosmos.domainsb.com.my/',   -- UAT

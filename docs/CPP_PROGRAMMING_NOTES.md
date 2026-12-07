@@ -259,3 +259,13 @@ change as Application_Vance_Bioenergy.
 
 `CCctvView` kills its timers only in `OnClose`, which a view never receives; `CNView::OnDestroy` kills them
 itself.
+
+## `PROFILE.CPP` (Company Profile, menu 35): AllcosmosSystem boxes
+
+`IDD_PROFILE` has a group *AllcosmosSystem website link* with API URL (`IDC_EDIT24`), API User (`IDC_EDIT25`) and
+Password (`IDC_EDIT26`, `ES_PASSWORD`), bound by the library to fields 24 to 26 of `profile` (control ID =
+`IDC_EDIT1` + field number - 1), i.e. `API_URL`, `API_USER`, `API_PASSWORD` from `sql/001`.
+`CProfile::ShowApiBoxes()` (called from `ShowInformation`) shows the group and the three boxes only when
+`GetDbFieldNo` finds those three names at exactly 24, 25 and 26; on a site without `sql/001`, or with another column
+order, they stay hidden so no other column can be shown or edited there. The password is stored as plain text
+(like the camera logins). The labels and the group have their own IDs (`IDC_ACS_PROF_*`) so they can be hidden too.

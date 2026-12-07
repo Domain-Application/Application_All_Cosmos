@@ -42,7 +42,7 @@ Lives in the repo at `User_Guide\_kit\`. Built with the `cpp-user-guide-builder`
 AcsTicketMapping.cpp / IT1.CPP).
 Live since 2026-11-27: Bin Location box + "..." on IT2, ticket-screen status line + Resend to AllCosmos (menus
 11/12/16), menu 294 Set AllCosmos Bin Location.
-**NOT live - keep out of guides**: profile-screen fields for the API URL / user / password (set by IT in the DB);
+**Live since 2026-12-07**: Company Profile (35) group AllcosmosSystem website link (API URL / API User / Password; shown only after sql/001). **NOT live - keep out of guides**:
 the printed ticket does not show the Ref No / bin.
 
 Recipes added 2026-11-27: open a ticket screen with `menucmd` 34475/34476/34480, then type the ticket in 2001 +

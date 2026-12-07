@@ -82,8 +82,10 @@ can be added later with Resend on the ticket screen.
 
 1. Run `sql/001`–`003` (columns, log tables). Run `sql/004` once the website tables are synced
    into the database (the sync is not part of this app). Details: `sql/README.md`.
-2. Fill `profile.API_URL` (base URL only), `API_USER`, `API_PASSWORD`. A blank URL turns the
-   integration off. UAT: `https://allcosmos.domainsb.com.my/`. Production: to be given.
+2. Enter the API URL (base URL only), API User and Password on **Utility > 35 Company Profile**, group
+   *AllcosmosSystem website link* (edit, then Save). The group shows only after `sql/001` has run. The values
+   live in `profile.API_URL`, `API_USER`, `API_PASSWORD`, so SQL works too (`sql/README.md`). A blank URL turns
+   the integration off. Restart the app after a change. UAT: `https://allcosmos.domainsb.com.my/`. Production: to be given.
 3. Until `sql/004` exists, the "…" button says the list is not available; the operator types the
    Ref No / DO No.
 4. The pick lists leave out numbers already on a lorry in the yard (`FIRST.API_REF_NO`). The DO
@@ -155,9 +157,6 @@ Findings:
 
 ## Not done yet
 
-- **Profile screen fields** for API URL / user / password: `CProfile` binds controls by column
-  position, so they wait for the live column check on the site database. Until then, set the
-  three values with SQL (`sql/README.md`).
 - **Bin list**: the website has no bin master (confirmed 2026-11-27), so the weighbridge keeps its
   own in `ACS_BIN_LOCATION`, maintained on menu 294.
 - **The website sync** (the 11 tables `sql/004` reads) is not this app's job and does not exist
