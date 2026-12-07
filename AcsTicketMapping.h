@@ -13,8 +13,19 @@ BOOL AcsIsDespatch(DB* df);
 BOOL AcsSendIn(DB* df);
 BOOL AcsSendOut(DB* df);
 
-// Pick list from V_ACS_RECEIVING_REF / V_ACS_DESPATCH_DO. sUnit = PO unit (receiving only).
-BOOL AcsPickRefNo(BOOL bDespatch, CString& sRefNo, CString& sUnit);
+// One pick: Ref No + PO unit (receiving) or DO No + Item + Despatch Ticket (despatch).
+struct SAcsRef {
+    CString sRef, sUnit, sItem, sDespTicket;
+};
+
+// Pick list from V_ACS_RECEIVING_REF / V_ACS_DESPATCH_DO.
+BOOL AcsPickRefNo(BOOL bDespatch, SAcsRef& r);
+
+// Puts the pick into the ticket buffer (unsaved row); parts not picked for sTyped are cleared.
+void AcsSetRef(DB* df, const CString& sTyped, const SAcsRef& picked);
+
+// Ref No, or "DO No / Item" for a despatch ticket.
+CString AcsRefText(DB* df);
 
 // Trimmed text of a ticket column read by name; "" when the column is missing.
 CString AcsTicketText(DB* df, const char* szField);

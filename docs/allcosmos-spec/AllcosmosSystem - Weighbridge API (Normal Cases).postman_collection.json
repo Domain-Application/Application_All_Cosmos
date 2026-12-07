@@ -1,7 +1,7 @@
 {
     "info": {
         "name": "AllcosmosSystem - Weighbridge API (Normal Cases)",
-        "description": "The four APIs the weighbridge calls, one normal request each. Run them in order.\n\nThe ref_no, ticket_no and do_no in the bodies are examples: replace them with the test data you created yourself (see \"AllcosmosSystem - Weighbridge Integration Guide.md\", section 5).\n\nAuthentication: HTTP Basic with the username and password given to you (fill the collection variables username and password).\n\nEvery request is POST with a JSON body (Content-Type: application/json). The answer is HTTP 200 with { \"isSuccess\": true|false, \"message\": \"...\" }; when isSuccess is false, message says why.\n\n- POST /api/ticketin\n- POST /api/ticketout\n- POST /api/dotimein\n- POST /api/dotimeout",
+        "description": "The four APIs the weighbridge calls, one normal request each. Run them in order.\n\nThe ref_no, ticket_no, despatch_ticket_no, do_no and item_code in the bodies are examples: replace them with the test data you created yourself (see \"AllcosmosSystem - Weighbridge Integration Guide.md\", section 5).\n\nAuthentication: HTTP Basic with the username and password given to you (fill the collection variables username and password).\n\nEvery request is POST with a JSON body (Content-Type: application/json). The answer is HTTP 200 with { \"isSuccess\": true|false, \"message\": \"...\" }; when isSuccess is false, message says why.\n\n- POST /api/ticketin\n- POST /api/ticketout\n- POST /api/dotimein\n- POST /api/dotimeout",
         "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
     },
     "auth": {
@@ -96,7 +96,7 @@
                 ],
                 "body": {
                     "mode": "raw",
-                    "raw": "{\n    \"do_no\": \"DO-TEST-01\",\n    \"date_in\": \"2026-10-27 08:00:00\"\n}",
+                    "raw": "{\n    \"despatch_ticket_no\": \"DO-TEST-TICKET\",\n    \"do_no\": \"DO-TEST-01\",\n    \"item_code\": \"DO-TEST-ITEM-A\",\n    \"date_in\": \"2026-10-27 08:00:00\"\n}",
                     "options": {
                         "raw": {
                             "language": "json"
@@ -113,7 +113,7 @@
                         "dotimein"
                     ]
                 },
-                "description": "A delivery lorry comes in.\n\nFields (all required):\n- do_no: the DO No of the Daily Delivery Planning lines; every line with this DO No is updated.\n- date_in: yyyy-MM-dd HH:mm:ss, not later than an existing Time Out.\n\nSending it again overwrites the Time In.\n\nExpected: { \"isSuccess\": true, \"message\": \"Time In of DO No DO-TEST-01 is saved (n lines). ...\" } (the rest lists the Lorry Que times)"
+                "description": "A delivery lorry comes in.\n\nFields (all required):\n- despatch_ticket_no: the Despatch Ticket (DESPATCH_TICKET.REF_NO) of the line. The same DO No may be on several Despatch Tickets.\n- do_no: the DO No of the line.\n- item_code: the Item (ITEM_CODE of the Despatch Ticket line). One DO can have several items: each is weighed on its own. Only the lines of this Despatch Ticket with this DO No and this Item are updated.\n- date_in: yyyy-MM-dd HH:mm:ss, not later than an existing Time Out.\n\nSending it again overwrites the Time In.\n\nExpected: { \"isSuccess\": true, \"message\": \"Time In of DO No DO-TEST-01 Item DO-TEST-ITEM-A of Despatch Ticket DO-TEST-TICKET is saved (n lines). ...\" } (the rest lists the Lorry Que times)"
             }
         },
         {
@@ -128,7 +128,7 @@
                 ],
                 "body": {
                     "mode": "raw",
-                    "raw": "{\n    \"do_no\": \"DO-TEST-01\",\n    \"date_out\": \"2026-10-27 09:30:00\",\n    \"actual_weight\": 25040,\n    \"actual_unit\": \"KG\"\n}",
+                    "raw": "{\n    \"despatch_ticket_no\": \"DO-TEST-TICKET\",\n    \"do_no\": \"DO-TEST-01\",\n    \"item_code\": \"DO-TEST-ITEM-A\",\n    \"date_out\": \"2026-10-27 09:30:00\",\n    \"actual_weight\": 25040,\n    \"actual_unit\": \"KG\"\n}",
                     "options": {
                         "raw": {
                             "language": "json"
@@ -145,7 +145,7 @@
                         "dotimeout"
                     ]
                 },
-                "description": "The delivery lorry goes out (after its Time In).\n\nFields (all required):\n- do_no: the same DO No as the Time In.\n- date_out: yyyy-MM-dd HH:mm:ss, not earlier than the Time In.\n- actual_weight: the weighed quantity, > 0, at most 3 decimals; written on every line with this DO No.\n- actual_unit: the unit of actual_weight (e.g. KG, MT); must be a unit code of our Unit master.\n\nSending it again overwrites the Time Out and the weight. When this Time Out completes every line of the Despatch Ticket, the delivery is confirmed to CSL; once CSL has it, the DO Time In / Time Out of that ticket can no longer be changed.\n\nExpected: { \"isSuccess\": true, \"message\": \"Time Out of DO No DO-TEST-01 is saved (n lines). ...\" } (the rest lists the Lorry Que times and whether the delivery was confirmed to CSL)"
+                "description": "The delivery lorry goes out (after its Time In).\n\nFields (all required):\n- despatch_ticket_no / do_no / item_code: the same as the Time In.\n- date_out: yyyy-MM-dd HH:mm:ss, not earlier than the Time In.\n- actual_weight: the weighed quantity, > 0, at most 3 decimals; written on every line of this Despatch Ticket with this DO No and Item.\n- actual_unit: the unit of actual_weight (e.g. KG, MT); must be a unit code of our Unit master.\n\nSending it again overwrites the Time Out and the weight. When this Time Out completes every line of the Despatch Ticket, the delivery is confirmed to CSL; once CSL has it, the DO Time In / Time Out of that ticket can no longer be changed.\n\nExpected: { \"isSuccess\": true, \"message\": \"Time Out of DO No DO-TEST-01 Item DO-TEST-ITEM-A of Despatch Ticket DO-TEST-TICKET is saved (n lines). ...\" } (the rest lists the Lorry Que times and whether the delivery was confirmed to CSL)"
             }
         }
     ],

@@ -5,8 +5,10 @@
 -- Run this AFTER they exist. If they land in another database, prefix the table names below
 -- with that database (e.g. ALLCOSMOS_SYNC.dbo.PURCHASE_ORDER) - the app only reads the views.
 --   V_ACS_RECEIVING_REF : selectable Planning lines + Costing containers (no DATE_OUT yet).
---   V_ACS_DESPATCH_DO   : one row per DO No, Delivery Date = today, not Time Out, not Posted.
--- Idempotent: drops and recreates the two views only.
+--   V_ACS_DESPATCH_DO   : one row per Despatch Ticket + DO No + Item (guide 3.3: a DO can carry
+--                         several items, each weighed on its own), Delivery Date = today,
+--                         not Time Out, not Posted.
+-- Idempotent: drops and recreates the two views only. Re-run it after updating this file.
 
 -- USE allcosmoskeluli;   -- TODO: confirm database (PROVIDER.SYS line 1)
 SELECT DB_NAME() AS running_on_database;
@@ -63,17 +65,17 @@ IF OBJECT_ID('dbo.V_ACS_DESPATCH_DO', 'V') IS NOT NULL DROP VIEW [dbo].[V_ACS_DE
 GO
 CREATE VIEW [dbo].[V_ACS_DESPATCH_DO] AS
 SELECT  ticketLine.DO_NO,
-        MIN(ticket.REF_NO)                  AS DESPATCH_TICKET,
-        MIN(ticket.LORRY_PLATE_NO)          AS LORRY_PLATE_NO,
-        MIN(ticket.TRANSPORTER_DESCRIPTION) AS TRANSPORTER,
-        MIN(planning.DELIVERY_DATE)         AS DELIVERY_DATE,
-        MIN(ticketLine.CUSTOMER_NAME)       AS CUSTOMER_NAME,
-        MIN(ticketLine.ITEM_DESCRIPTION)    AS ITEM_DESCRIPTION,
-        SUM(ticketLine.WEIGHT)              AS WEIGHT,
-        MIN(ticketLine.ITEM_UNIT_CODE)      AS ITEM_UNIT_CODE,
-        COUNT(*)                            AS LINES,
-        MIN(planningLine.SITE_CODE)         AS SITE_CODE,
-        MAX(planningLine.TIME_IN)           AS TIME_IN
+        ticketLine.ITEM_CODE,
+        ticket.REF_NO                  AS DESPATCH_TICKET,
+        ticket.LORRY_PLATE_NO,
+        ticket.TRANSPORTER_DESCRIPTION AS TRANSPORTER,
+        planning.DELIVERY_DATE,
+        ticketLine.CUSTOMER_NAME,
+        ticketLine.ITEM_DESCRIPTION,
+        ticketLine.WEIGHT,
+        ticketLine.ITEM_UNIT_CODE,
+        planningLine.SITE_CODE,
+        planningLine.TIME_IN
 FROM    DAILY_DELIVERY_PLANNING_SUB planningLine
 JOIN    DAILY_DELIVERY_PLANNING planning ON planning.PKKEY = planningLine.DAILY_DELIVERY_PLANNING_ID
 JOIN    DESPATCH_TICKET_SUB ticketLine   ON ticketLine.PKKEY = planningLine.DESPATCH_TICKET_SUB_ID
@@ -83,7 +85,6 @@ WHERE   ticketLine.DO_NO IS NOT NULL
 AND     CAST(planning.DELIVERY_DATE AS date) = CAST(GETDATE() AS date)
 AND     planningLine.TIME_OUT IS NULL
 AND     (confirmation.STATUS IS NULL OR confirmation.STATUS <> 'Posted')
-GROUP BY ticketLine.DO_NO
 GO
 
 SET NOEXEC OFF

@@ -11,6 +11,7 @@ public:
     CString m_sql;         // every column must already be text; column names become the headers
     CString m_pick1;       // picked row, column 1
     CString m_pick2;       // picked row, column 2
+    CString m_pick3;       // picked row, column 3
 
     enum { IDD = IDD_ACS_PICK };
 

@@ -337,6 +337,7 @@
 #define IDC_ACS_BIN_LABEL               1289
 #define IDC_ACS_STATUS                  1290
 #define IDC_ACS_RESEND                  1291
+#define IDC_ACS_ITEM                    1292
 #define IDC_BAL                         2131
 #define ID_BACK                         32839
 #define ID_EXIT                         32840

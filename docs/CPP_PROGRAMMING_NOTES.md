@@ -191,14 +191,28 @@ Turns a FIRST / WB / DESPATCH row into the four calls. The API module knows noth
   DESCRIPTION must stay columns 1 and 2.
 - `AcsStatusText()` builds the two-line status for `CWb`; `AcsShowCtrls()` shows/hides up to three
   controls (IT1, IT2, WB).
-- `AcsPickRefNo()` (the "..." button) shows the view in a `CAcsPickDlg`, leaving out numbers
-  already on a lorry in the yard (`FIRST.API_REF_NO`). Receiving returns the PO unit as the 2nd
-  column.
+- `AcsPickRefNo()` (the "..." button) shows the view in a `CAcsPickDlg` and fills an `SAcsRef`:
+  receiving = Ref No + PO unit (columns 1-2), despatch = DO No + Item + Despatch Ticket (columns
+  1-3). Lines already on a lorry in the yard are left out: receiving by `FIRST.API_REF_NO`,
+  despatch by DO + `API_ITEM_CODE` + `API_DESP_TICKET` (by DO only while sql/007 has not run).
+- Despatch line = Despatch Ticket + DO No + Item (guide 3.3, 2026-12-04): one DO can carry several
+  items, each weighed and sent on its own. `API_REF_NO` keeps the DO; sql/007 adds
+  `API_DESP_TICKET` / `API_ITEM_CODE` on FIRST/WB/DESPATCH (copied FIRST -> DESPATCH by name).
+- `PutRef()` writes the four pick fields: to the buffer only (`lset`, IT1 before `AddNew`) or to
+  the saved row (`SetTicketField`, Resend). `AcsSetRef()` (IT1 `OnOK`) keeps the picked parts only
+  while the box still holds the picked Ref No / DO; a typed one clears unit, item and ticket.
+- `AddDespatchKeys()` adds `despatch_ticket_no` / `do_no` / `item_code` for both DO calls. A DO
+  typed by hand takes its ticket + item from `V_ACS_DESPATCH_DO` only when that DO has exactly one
+  row there (rows stay until the sync writes TIME_OUT, so lines in the yard count too); otherwise
+  nothing is sent, the ticket is flagged N with "has n open lines", and Resend offers the pick.
+- `SetTicketField()` skips a missing column, so the exe runs on a database without sql/007.
+- `AcsRefText()` = Ref No, or "DO No / Item" for despatch: status line (`CWb`), Resend question,
+  IT2's read-only box.
 
 ## `AcsPickDlg.cpp` / `.h` (`IDD_ACS_PICK` 551, `IDC_ACS_LIST` 1286)
 
-A plain list-view pick dialog over any SQL query (`m_title`, `m_sql`); returns the first two
-columns of the chosen row in `m_pick1` / `m_pick2`. Built because wlib32's `DB::browse()` does
+A plain list-view pick dialog over any SQL query (`m_title`, `m_sql`); returns the first three
+columns of the chosen row in `m_pick1` / `m_pick2` / `m_pick3`. Built because wlib32's `DB::browse()` does
 nothing in this app: `IDD_DbGrid` lives in wlib32's DBGRID.RC, which this app does not include,
 so `DataGrid()` returns -1 silently. No OCX. Every column must come back as text (cast numbers
 and dates in the SQL). Proven 2026-11-26 for the Ref No, DO No and resend lists.
@@ -207,7 +221,11 @@ and dates in the SQL). Proven 2026-11-26 for the Ref No, DO No and resend lists.
 
 - `IDC_ACS_REFNO` / `IDC_ACS_PICK` / `IDC_ACS_REFNO_LABEL` are not `IDC_EDITn`, so `CFEdit` does
   not bind them; `OnOK` copies the text to `API_REF_NO` by name. Hidden when `AcsIsActive()` is false.
-- The PO unit from the pick list is kept only while the text still equals the picked Ref No.
+- The PO unit from the pick list is kept only while the text still equals the picked Ref No
+  (`m_acsPick`, `AcsSetRef()`); the same holds for a despatch line's Item and Despatch Ticket.
+- `IDC_ACS_ITEM` (1292, static, right of "...") shows "Item …, Despatch Ticket …" after a
+  despatch pick. It is not cleared when the operator then types another DO: the typed DO is
+  resolved again at send time (`AddDespatchKeys()`).
 
 ## `IT2.CPP` (AllCosmos part)
 

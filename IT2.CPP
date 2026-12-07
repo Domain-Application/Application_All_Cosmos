@@ -186,7 +186,7 @@ void CIt2::ShowAcsFields()
     AcsShowCtrls(this, bBin, IDC_ACS_BIN_LABEL, IDC_ACS_BIN, IDC_ACS_BIN_PICK);
     if(!bActive) return;
     if(iType==2) SetDlgItemText(IDC_ACS_REFNO_LABEL, "AllCosmos DO No.");
-    SetDlgItemText(IDC_ACS_REFNO, AcsTicketText(df, "API_REF_NO"));
+    SetDlgItemText(IDC_ACS_REFNO, AcsRefText(df));
     if(bBin) {
         ((CEdit*)GetDlgItem(IDC_ACS_BIN))->LimitText(15);
         SetDlgItemText(IDC_ACS_BIN, AcsTicketText(df, "API_BIN"));
