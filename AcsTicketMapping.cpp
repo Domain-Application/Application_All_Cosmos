@@ -228,7 +228,7 @@ BOOL AcsSendOut(DB* df)
     AcsJsonNumber(f, "supplier_delivery_qty", m[0] / dKg);
     CString sBin = TicketText(df, "API_BIN");
     if (!sBin.IsEmpty()) AcsJsonString(f, "bin_location", sBin);
-    CString sLot = TicketText(df, "LOTNO");
+    CString sLot = TicketText(df, "API_LOT_NO");
     if (!sLot.IsEmpty()) AcsJsonString(f, "lot_no", sLot);
     return Post(df, "API_OUT_OK", szWhat, "ticketout", f);
 }
@@ -316,12 +316,10 @@ BOOL AcsPickBin(CString& sBin)
     return TRUE;
 }
 
-static const UINT idLotNo = IDC_EDIT1 + LOTNO - 1;   // CFEdit binds IDC_EDITn to field n
-
-// Receiving with the link on: Lot No. and Bin Location are typed at the weigh and required (GRN).
-static BOOL NeedsLotBin(DB* df, int iType)
+// TRUE when sql/008 has added API_LOT_NO to this table.
+static BOOL HasLotNo(DB* df)
 {
-    return iType == 1 && AcsIsActive(df);
+    return AcsIsActive(df) && GetDbFieldNo(df, "API_LOT_NO") > 0;
 }
 
 // yyyyMMdd of the 1st weigh: TIMEIN of the saved row, today while the row is not saved yet.
@@ -336,15 +334,14 @@ static CString DefaultLotNo(DB* df)
 
 void AcsShowLotBin(CWnd* pDlg, DB* df, int iType)
 {
-    BOOL bNeeds = NeedsLotBin(df, iType);
-    BOOL bBin = bNeeds && AcsHasBin(df);
+    BOOL bLot = iType == 1 && HasLotNo(df);
+    BOOL bBin = iType == 1 && AcsHasBin(df);
+    AcsShowCtrls(pDlg, bLot, IDC_ACS_LOTNO_LABEL, IDC_ACS_LOTNO);
     AcsShowCtrls(pDlg, bBin, IDC_ACS_BIN_LABEL, IDC_ACS_BIN, IDC_ACS_BIN_PICK);
-    if (!bNeeds) return;
-    ((CEdit*)pDlg->GetDlgItem(idLotNo))->LimitText(10);   // WB.LOTNO is varchar(10)
-    if (Trimmed(df->dat[LOTNO]).IsEmpty()) {
-        CString sLot = DefaultLotNo(df);
-        lset(df->dat[LOTNO], sLot);
-        pDlg->SetDlgItemText(idLotNo, sLot);
+    if (bLot) {
+        CString sLot = TicketText(df, "API_LOT_NO");
+        ((CEdit*)pDlg->GetDlgItem(IDC_ACS_LOTNO))->LimitText(20);
+        pDlg->SetDlgItemText(IDC_ACS_LOTNO, sLot.IsEmpty() ? DefaultLotNo(df) : sLot);
     }
     if (bBin) {
         ((CEdit*)pDlg->GetDlgItem(IDC_ACS_BIN))->LimitText(15);
@@ -366,12 +363,13 @@ static BOOL Required(CWnd* pDlg, UINT id, const char* szName, CString& sText)
 
 BOOL AcsLotBinOk(CWnd* pDlg, DB* df, int iType)
 {
-    if (!NeedsLotBin(df, iType)) return TRUE;
+    if (iType != 1) return TRUE;
     CString sLot, sBin;
-    if (!Required(pDlg, idLotNo, "Lot No.", sLot)) return FALSE;
-    if (!AcsHasBin(df)) return TRUE;
-    if (!Required(pDlg, IDC_ACS_BIN, "Bin Location", sBin)) return FALSE;
-    lset(df, "API_BIN", sBin);
+    BOOL bLot = HasLotNo(df), bBin = AcsHasBin(df);
+    if (bLot && !Required(pDlg, IDC_ACS_LOTNO, "Lot No.", sLot)) return FALSE;
+    if (bBin && !Required(pDlg, IDC_ACS_BIN, "Bin Location", sBin)) return FALSE;
+    if (bLot) lset(df, "API_LOT_NO", sLot);
+    if (bBin) lset(df, "API_BIN", sBin);
     return TRUE;
 }
 
@@ -395,6 +393,7 @@ CString AcsStatusText(DB* df)
     CString s, sRef = AcsRefText(df);
     s.Format("%s: %s", bDespatch ? "DO No" : "Ref No", sRef.IsEmpty() ? "(blank)" : (LPCTSTR)sRef);
     if (!bDespatch && AcsHasBin(df)) s += "   Bin: " + TicketText(df, "API_BIN");
+    if (!bDespatch && HasLotNo(df)) s += "   Lot: " + TicketText(df, "API_LOT_NO");
     s += "\n1st: " + FlagText(df, "API_IN_OK");
     if (!IsFirstTable(df)) s += "   2nd: " + FlagText(df, "API_OUT_OK");
     return s;

@@ -31,7 +31,7 @@ The weighing is always saved first. The call comes after it and never stops the 
 | (all three receiving quantities) | kg divided by the PO unit: KG ÷ 1, MT ÷ 1000. Any other unit: not sent, ticket flagged N |
 | `actual_weight` / `actual_unit` | Nett kg `m[11]` ÷ 1000 / `"MT"`. The website's Unit master has no KG (UAT: BTL, EA, LITRE, MT, PACK, PC), so a `"KG"` line is refused. |
 | `bin_location` | `API_BIN` (sql/005): picked or typed on the receiving 1st-weigh screen, can be changed at the 2nd weigh (max 15, required), from the `ACS_BIN_LOCATION` list support fills per site. Sent only when not blank. The website has no bin master (its "Location" is the Site), so the list is local until the website syncs CSL bins. `BIN` stays the prime-mover yard bin. |
-| `lot_no` | `LOTNO` ("Lot No." on both weigh screens). Receiving: filled with the 1st-weigh date `yyyyMMdd` (`TIMEIN`), can be changed (max 10: `WB.LOTNO` is varchar(10)), required. Sent when not blank. |
+| `lot_no` | `API_LOT_NO` (sql/008, "Lot No." on both weigh screens). Receiving: filled with the 1st-weigh date `yyyyMMdd` (`TIMEIN`), can be changed (max 20), required. Sent when not blank. `LOTNO` stays the operator's Supplier Lot No. and is not sent. |
 
 The PO unit (`API_UNIT`) comes with the Ref No from the pick list. If the Ref No was typed, the
 unit is looked up in `V_ACS_RECEIVING_REF` at Ticket Out.
@@ -77,14 +77,17 @@ the Ref No / DO No, the bin, and "Accepted / NOT accepted / Not sent" for each w
 
 CSL needs both for the GRN (users' request, 2026-12-10), so the operator keys them at the 1st weigh:
 
-- **Lot No.** is filled with the 1st-weigh date as `yyyyMMdd` (ticket in on 10/12/2026 = `20261210`)
-  and can be changed. **Bin Location** is picked with "..." or typed.
+- **Lot No.** (`API_LOT_NO`) is filled with the 1st-weigh date as `yyyyMMdd` (ticket in on
+  10/12/2026 = `20261210`) and can be changed. **Bin Location** is picked with "..." or typed.
+- **Supplier Lot No.** (`LOTNO`) is a separate box on both weigh screens and the ticket screens,
+  typed as before, optional, not sent.
 - Both are required: Save stops with "Lot No. is required for receiving: CSL cannot make the GRN
   without it." (or "Bin Location ...") and puts the cursor in the blank box.
 - The 2nd-weigh screen shows both again (editable, still required) next to the read-only Ref No.
   A lorry weighed in before this version gets its 1st-weigh date as Lot No.
 - Despatch: no Lot No. / Bin required (despatch data comes from ROSS); the Bin box is hidden.
-- Only when the link is on (`profile.API_URL` set, sql/002 run); the Bin also needs sql/005.
+- Only when the link is on (`profile.API_URL` set, sql/002 run); Lot No. needs sql/008, Bin sql/005.
+  The ticket screens' status line shows both ("Bin: … Lot: …").
 
 ## Set-up
 

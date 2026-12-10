@@ -39,10 +39,10 @@ BOOL AcsHasBin(DB* df);
 // Pick list from ACS_BIN_LOCATION.
 BOOL AcsPickBin(CString& sBin);
 
-// Receiving with the link on - Lot No. and Bin Location, required for the GRN.
-// Shows the bin box; fills Lot No. (1st weigh date yyyyMMdd when blank) and Bin from the ticket.
+// Receiving with the link on - Lot No. (sql/008) and Bin Location (sql/005), required for the GRN.
+// Shows both boxes; fills them from the ticket, a blank Lot No. with the 1st-weigh date yyyyMMdd.
 void AcsShowLotBin(CWnd* pDlg, DB* df, int iType);
-// After ReplaceRecord(): FALSE with focus on the blank box; else writes API_BIN to df.
+// FALSE with focus on the blank box; else writes API_LOT_NO and API_BIN to df.
 BOOL AcsLotBinOk(CWnd* pDlg, DB* df, int iType);
 
 // Menu command: the bin master screen (code + description, shared IDD_STATUS dialog).
