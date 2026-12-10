@@ -78,7 +78,7 @@ if ($dsw) {
 }
 
 function Find-First([string[]]$Candidates, [string]$Probe) {
-    foreach ($c in $Candidates) { if (Test-Path (Join-Path $c $Probe)) { return $c } }
+    foreach ($c in $Candidates) { if ((Test-Path -LiteralPath $c) -and (Test-Path (Join-Path $c $Probe))) { return $c } }
     return $null
 }
 
