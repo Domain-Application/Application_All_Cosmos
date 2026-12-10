@@ -376,9 +376,14 @@ BOOL AcsLotBinOk(CWnd* pDlg, DB* df, int iType)
 static CString FlagText(DB* df, const char* szFlag)
 {
     CString s = TicketText(df, szFlag);
-    if (s == "Y") return "Accepted";
-    if (s == "N") return "NOT accepted";
-    return "Not sent";
+    if (s == "Y") return "Sent to AllCosmos OK";
+    if (s == "N") return "FAILED, please press Resend";
+    return "Not sent yet";
+}
+
+static CString StatusLine(const char* szLabel, const CString& sValue)
+{
+    return "\n" + CString(szLabel) + ": " + (sValue.IsEmpty() ? CString("(blank)") : sValue);
 }
 
 static BOOL IsFirstTable(DB* df)
@@ -389,14 +394,20 @@ static BOOL IsFirstTable(DB* df)
 CString AcsStatusText(DB* df)
 {
     if (Ticket(df).IsEmpty()) return "";
-    BOOL bDespatch = AcsIsDespatch(df);
-    CString s, sRef = AcsRefText(df);
-    s.Format("%s: %s", bDespatch ? "DO No" : "Ref No", sRef.IsEmpty() ? "(blank)" : (LPCTSTR)sRef);
-    if (!bDespatch && AcsHasBin(df)) s += "   Bin: " + TicketText(df, "API_BIN");
-    if (!bDespatch && HasLotNo(df)) s += "   Lot: " + TicketText(df, "API_LOT_NO");
-    s += "\n1st: " + FlagText(df, "API_IN_OK");
-    if (!IsFirstTable(df)) s += "   2nd: " + FlagText(df, "API_OUT_OK");
-    return s;
+    CString s;
+    if (AcsIsDespatch(df)) {
+        s = StatusLine("DO No", TicketText(df, "API_REF_NO"));
+        s += StatusLine("Item", TicketText(df, "API_ITEM_CODE"));
+        s += StatusLine("Despatch Ticket", TicketText(df, "API_DESP_TICKET"));
+    }
+    else {
+        s = StatusLine("Ref No", TicketText(df, "API_REF_NO"));
+        if (AcsHasBin(df)) s += StatusLine("Bin Location", TicketText(df, "API_BIN"));
+        if (HasLotNo(df)) s += StatusLine("Lot No", TicketText(df, "API_LOT_NO"));
+    }
+    s += StatusLine("1st Weight", FlagText(df, "API_IN_OK"));
+    if (!IsFirstTable(df)) s += StatusLine("2nd Weight", FlagText(df, "API_OUT_OK"));
+    return s.Mid(1);   // drop the leading newline
 }
 
 static DB* TicketTable(const CString& sTable)

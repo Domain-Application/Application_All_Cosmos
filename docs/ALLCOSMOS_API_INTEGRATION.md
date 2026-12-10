@@ -64,9 +64,11 @@ itself.
 
 The website accepts a resend until the GRN / Confirm DO is Posted (guide 4.1).
 
-**On the ticket screens** (menu 11 Receiving, 12 Despatch, 16 First Weighing) a status line shows
-the Ref No / DO No, the bin, and "Accepted / NOT accepted / Not sent" for each weigh, with a
-**Resend to AllCosmos** button for that ticket. It works like step 2-3 above, and also:
+**On the ticket screens** (menu 11 Receiving, 12 Despatch, 16 First Weighing) a status box right of
+Container / Trailer shows one item per line: receiving Ref No, Bin Location, Lot No; despatch DO No,
+Item, Despatch Ticket; then "1st Weight:" and "2nd Weight:" with "Sent to AllCosmos OK", "FAILED,
+please press Resend" or "Not sent yet". The **Resend to AllCosmos** button for that ticket is under
+"Save complete ticket". It works like step 2-3 above, and also:
 
 - An already accepted ticket asks "Send it again?" first (e.g. after correcting a weight). If the
   website then refuses (for example the GRN is already Posted), the ticket stays marked accepted.
@@ -87,7 +89,7 @@ CSL needs both for the GRN (users' request, 2026-12-10), so the operator keys th
   A lorry weighed in before this version gets its 1st-weigh date as Lot No.
 - Despatch: no Lot No. / Bin required (despatch data comes from ROSS); the Bin box is hidden.
 - Only when the link is on (`profile.API_URL` set, sql/002 run); Lot No. needs sql/008, Bin sql/005.
-  The ticket screens' status line shows both ("Bin: … Lot: …").
+  The ticket screens' status box shows both ("Bin Location: …", "Lot No: …").
 
 ## Set-up
 

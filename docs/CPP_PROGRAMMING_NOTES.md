@@ -196,7 +196,7 @@ Turns a FIRST / WB / DESPATCH row into the four calls. The API module knows noth
   `OpenAllDataFile()`, because the table exists only after sql/005. It reuses `IDD_STATUS`
   (code + description, like Container / Trailer), which binds columns by position: CODE and
   DESCRIPTION must stay columns 1 and 2.
-- `AcsStatusText()` builds the two-line status for `CWb`; `AcsShowCtrls()` shows/hides up to three
+- `AcsStatusText()` builds the status lines for `CWb` (one item per line, `StatusLine()`); `AcsShowCtrls()` shows/hides up to three
   controls (IT1, IT2, WB).
 - `AcsPickRefNo()` (the "..." button) shows the view in a `CAcsPickDlg` and fills an `SAcsRef`:
   receiving = Ref No + PO unit (columns 1-2), despatch = DO No + Item + Despatch Ticket (columns
@@ -257,13 +257,18 @@ and dates in the SQL). Proven 2026-11-26 for the Ref No, DO No and resend lists.
 ## `WB.CPP` (AllCosmos part)
 
 `CWb` serves FIRST (menu 16), WB (11) and DESPATCH (12); `IDD_WB` and `IDD_DESPATCH` both carry
-`IDC_ACS_STATUS` (1290) and `IDC_ACS_RESEND` (1291) right of Container/Trailer.
+`IDC_ACS_STATUS` (1290) right of Container/Trailer and `IDC_ACS_RESEND` (1291) under "Save complete
+ticket" in the weight column.
 `ShowAcsStatus()` runs at the end of `ShowInformation()` (every record shown) and after a resend;
 the button is disabled while no ticket is loaded.
-`IDC_ACS_STATUS` holds exactly two lines (17 DLU) and has no room to grow (Container/Trailer on the
-left, the weight group box on the right). So `AcsStatusText()` keeps both lines short ("Ref No: … Bin: …"
-/ "1st: … 2nd: …", at most 37 characters on line 2) and the control is `SS_LEFTNOWORDWRAP`: a long
-Ref No / bin is clipped at the right instead of wrapping and pushing the flags line out of the box.
+`IDC_ACS_STATUS` is 40 DLU high = exactly five lines of the dialog font (MS Serif 10, 8 DLU a line),
+and the detail grid starts at y 241 below it. `AcsStatusText()` gives one item per line so nothing
+shares a line: receiving Ref No / Bin Location / Lot No / 1st Weight / 2nd Weight, despatch DO No /
+Item / Despatch Ticket / 1st Weight / 2nd Weight (menu 16 has no 2nd Weight line). Flags read "Sent
+to AllCosmos OK" (Y), "FAILED, please press Resend" (N), "Not sent yet" (blank). The box is 155 DLU
+(310 px) wide on `IDD_WB` and 135 DLU (270 px) on `IDD_DESPATCH`; the longest line, a 20-character
+Lot No, measures 244 px. The control stays `SS_LEFTNOWORDWRAP`: only a Ref No longer than about 40
+characters is clipped instead of pushing the lines below out of the box.
 
 ## Testing on a PC without the COM loop cable
 
