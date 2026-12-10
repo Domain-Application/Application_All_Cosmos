@@ -44,8 +44,10 @@ static CString Ticket(DB* df)
 // Writes the value to the buffer and straight to the saved row; skipped when the column is missing.
 static void SetTicketField(DB* df, const char* szField, const CString& sValue)
 {
-    if (GetDbFieldNo(df, szField) <= 0) return;
+    int fld = GetDbFieldNo(df, szField);
+    if (fld <= 0) return;
     lset(df, szField, sValue);
+    lset(df->bak[fld], sValue);   // the row holds it now: no "update your data?" on close
     CString s;
     s.Format("update [%s] set [%s] = %s where TICKET = %s", df->name, szField,
         sValue.IsEmpty() ? "NULL" : (LPCTSTR)SqlQuote(sValue), (LPCTSTR)SqlQuote(Ticket(df)));
@@ -332,7 +334,7 @@ static CString DefaultLotNo(DB* df)
     return sDate.IsEmpty() ? CTime::GetCurrentTime().Format("%Y%m%d") : sDate;
 }
 
-void AcsShowLotBin(CWnd* pDlg, DB* df, int iType)
+BOOL AcsShowLotBin(CWnd* pDlg, DB* df, int iType)
 {
     BOOL bLot = iType == 1 && HasLotNo(df);
     BOOL bBin = iType == 1 && AcsHasBin(df);
@@ -347,6 +349,7 @@ void AcsShowLotBin(CWnd* pDlg, DB* df, int iType)
         ((CEdit*)pDlg->GetDlgItem(IDC_ACS_BIN))->LimitText(15);
         pDlg->SetDlgItemText(IDC_ACS_BIN, TicketText(df, "API_BIN"));
     }
+    return bLot || bBin;
 }
 
 static BOOL Required(CWnd* pDlg, UINT id, const char* szName, CString& sText)
@@ -361,15 +364,20 @@ static BOOL Required(CWnd* pDlg, UINT id, const char* szName, CString& sText)
     return FALSE;
 }
 
+static BOOL ReadLotBin(CWnd* pDlg, DB* df, CString& sLot, CString& sBin)
+{
+    if (HasLotNo(df) && !Required(pDlg, IDC_ACS_LOTNO, "Lot No.", sLot)) return FALSE;
+    if (AcsHasBin(df) && !Required(pDlg, IDC_ACS_BIN, "Bin Location", sBin)) return FALSE;
+    return TRUE;
+}
+
 BOOL AcsLotBinOk(CWnd* pDlg, DB* df, int iType)
 {
     if (iType != 1) return TRUE;
     CString sLot, sBin;
-    BOOL bLot = HasLotNo(df), bBin = AcsHasBin(df);
-    if (bLot && !Required(pDlg, IDC_ACS_LOTNO, "Lot No.", sLot)) return FALSE;
-    if (bBin && !Required(pDlg, IDC_ACS_BIN, "Bin Location", sBin)) return FALSE;
-    if (bLot) lset(df, "API_LOT_NO", sLot);
-    if (bBin) lset(df, "API_BIN", sBin);
+    if (!ReadLotBin(pDlg, df, sLot, sBin)) return FALSE;
+    if (HasLotNo(df)) lset(df, "API_LOT_NO", sLot);
+    if (AcsHasBin(df)) lset(df, "API_BIN", sBin);
     return TRUE;
 }
 
@@ -391,8 +399,9 @@ static BOOL IsFirstTable(DB* df)
     return !_stricmp(df->name, "FIRST");
 }
 
-CString AcsStatusText(DB* df)
+CString AcsStatusText(DB* df, BOOL bLotBinBoxes, CString& sFlags)
 {
+    sFlags.Empty();
     if (Ticket(df).IsEmpty()) return "";
     CString s;
     if (AcsIsDespatch(df)) {
@@ -402,12 +411,13 @@ CString AcsStatusText(DB* df)
     }
     else {
         s = StatusLine("Ref No", TicketText(df, "API_REF_NO"));
-        if (AcsHasBin(df)) s += StatusLine("Bin Location", TicketText(df, "API_BIN"));
-        if (HasLotNo(df)) s += StatusLine("Lot No", TicketText(df, "API_LOT_NO"));
+        if (!bLotBinBoxes && AcsHasBin(df)) s += StatusLine("Bin Location", TicketText(df, "API_BIN"));
+        if (!bLotBinBoxes && HasLotNo(df)) s += StatusLine("Lot No", TicketText(df, "API_LOT_NO"));
     }
-    s += StatusLine("1st Weight", FlagText(df, "API_IN_OK"));
-    if (!IsFirstTable(df)) s += StatusLine("2nd Weight", FlagText(df, "API_OUT_OK"));
-    return s.Mid(1);   // drop the leading newline
+    sFlags = StatusLine("1st Weight", FlagText(df, "API_IN_OK"));
+    if (!IsFirstTable(df)) sFlags += StatusLine("2nd Weight", FlagText(df, "API_OUT_OK"));
+    sFlags = sFlags.Mid(1);   // drop the leading newline
+    return s.Mid(1);
 }
 
 static DB* TicketTable(const CString& sTable)
@@ -440,12 +450,12 @@ static void OfferBin(DB* df)
     }
 }
 
-void AcsResendTicket(DB* df)
+void AcsResendTicket(DB* df, BOOL bAskIfAccepted)
 {
     if (!AcsIsActive(df) || Ticket(df).IsEmpty()) return;
     const char* szFlag = IsFirstTable(df) ? "API_IN_OK" : "API_OUT_OK";
     CString sWasFlag = TicketText(df, szFlag);
-    if (sWasFlag == "Y" && AfxMessageBox("Ticket " + Ticket(df) + " is already accepted by AllCosmos.\n\nSend it again?",
+    if (bAskIfAccepted && sWasFlag == "Y" && AfxMessageBox("Ticket " + Ticket(df) + " is already accepted by AllCosmos.\n\nSend it again?",
                                          MB_YESNO | MB_ICONQUESTION) != IDYES) return;
     if (TicketText(df, "API_IN_OK") != "Y") OfferNewRefNo(df);
     OfferBin(df);
@@ -454,6 +464,27 @@ void AcsResendTicket(DB* df)
     }
     else if (sWasFlag == "Y") {
         SetTicketField(df, szFlag, "Y");   // the website still holds the earlier accepted data
+    }
+}
+
+void AcsSaveLotBin(CWnd* pDlg, DB* df)
+{
+    if (Ticket(df).IsEmpty() || AcsIsDespatch(df)) return;
+    CString sLot, sBin, sMsg = "Ticket " + Ticket(df) + ": ";
+    if (!ReadLotBin(pDlg, df, sLot, sBin)) return;
+    if (sLot == TicketText(df, "API_LOT_NO") && sBin == TicketText(df, "API_BIN")) {
+        pDlg->MessageBox(sMsg + "Lot No. and Bin Location are unchanged.", "AllCosmos", MB_ICONINFORMATION);
+        return;
+    }
+    SetTicketField(df, "API_LOT_NO", sLot);
+    SetTicketField(df, "API_BIN", sBin);
+    sMsg += "Lot No. and Bin Location saved.";
+    if (IsFirstTable(df)) {
+        pDlg->MessageBox(sMsg + "\nThey are sent to AllCosmos with the 2nd weigh.", "AllCosmos", MB_ICONINFORMATION);
+    }
+    else if (pDlg->MessageBox(sMsg + "\n\nSend the ticket to AllCosmos again now, so the GRN gets them?",
+                              "AllCosmos", MB_YESNO | MB_ICONQUESTION) == IDYES) {
+        AcsResendTicket(df, FALSE);
     }
 }
 

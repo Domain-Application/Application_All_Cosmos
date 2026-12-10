@@ -65,11 +65,12 @@ itself.
 The website accepts a resend until the GRN / Confirm DO is Posted (guide 4.1).
 
 **On the ticket screens** (menu 11 Receiving, 12 Despatch, 16 First Weighing) a status box right of
-Container / Trailer shows one item per line: receiving Ref No, Bin Location, Lot No; despatch DO No,
+Container / Trailer shows one item per line: receiving Ref No, then editable Bin Location (with "...") and Lot No boxes with their own **Save**; despatch DO No,
 Item, Despatch Ticket; then "1st Weight:" and "2nd Weight:" with "Sent to AllCosmos OK", "FAILED,
 please press Resend" or "Not sent yet". The **Resend to AllCosmos** button for that ticket is under
 "Save complete ticket". It works like step 2-3 above, and also:
 
+- **Save** next to Lot No (receiving tickets, menu 11 and 16) writes the two boxes (both required) to the saved ticket (`API_LOT_NO`, `API_BIN`). A lorry still in the yard: they go with the 2nd weigh. A completed ticket asks "Send the ticket to AllCosmos again now, so the GRN gets them?" and resends on Yes (`AcsSaveLotBin`).
 - An already accepted ticket asks "Send it again?" first (e.g. after correcting a weight). If the
   website then refuses (for example the GRN is already Posted), the ticket stays marked accepted.
 - A receiving ticket with a blank bin offers the bin pick list before sending.

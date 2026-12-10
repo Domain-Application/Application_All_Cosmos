@@ -8,10 +8,10 @@ Lives in the repo at `User_Guide\_kit\`. Built with the `cpp-user-guide-builder`
 | Exe | `Debug\menu.exe` (VC6, `.vscode\vc6-build.ps1`) |
 | Test DB | `allcosmos suasa` on torry (`Data Source=192.168.0.10,1433` in the run copy's PROVIDER.SYS; the app cannot resolve the name `torry`). Test copy. |
 | Login | U099 - password from Kelvin, never stored here |
-| Output | `User_Guide\AllCosmos Link\ALLCOSMOS LINK USER GUIDE.docx` |
+| Output | `User_Guide\AllCosmos Link\ALLCOSMOS LINK USER GUIDE_v3.docx` (v1/v2 kept) |
 | Cover | company `ALL COSMOS INDUSTRIES SDN BHD`, system `Weighing System` |
 | Content | `content\allcosmos_api.js` - one guide: operators (ch. 3-8) + support (ch. 9-10) + messages |
-| Screens | `screens\*.png`, captured 2026-11-26/27 on AI-PC |
+| Screens | `screens\*.png`, redone 2026-12-10 on AI-PC (hidden desktop `AcsGuide`, Debug exe of main) |
 
 ## Screens and where they came from
 
@@ -54,3 +54,13 @@ desktop: its first row is preselected, so post `WM_COMMAND 1` (IDOK) to it.
 Added DO Qty (Kg) text (ch. 5) and script 006 (ch. 9). **Not captured live**: the detail-line popup and the grids
 now carry a DO Qty (Kg) column / box; `receiving_2nd_weigh.png`, `despatch_1st_weigh.png` and the grid screens
 predate it - recapture if a grid is visible in them. DO Qty wording comes from the code and docs, not from a live run.
+
+## Update 2026-12-10 (Lot No / Bin at the 1st weigh, new status box)
+
+All screens recaptured live on a hidden desktop against the torry test DB `allcosmos suasa` + UAT (PO WB-PO-1210/1211, DT WB-DT-1210).
+Rig: scale stand-in on 127.0.0.1:15011 + win.ini `[Indicator] ipadd/port` swapped into the VirtualStore win.ini ONLY until the scale
+connects (restore after the first client appears in the stand-in log), run folder copy with `Debug\menu.exe`, own desktop name.
+- Ticket screens: Lot No / Bin boxes `1297` / `1287`, Save `1300` (menucmd), Resend `1291`, Ref pick `1284`, bin pick `1288`.
+- A ticket screen closed after a change asks "update your data?" unless the helper also updates `bak[]` (fixed in SetTicketField).
+- Tickets made: S000164727 (ACST510, Lot 20261210, in/out accepted), S000164728 (refused then resent), C000002413 (despatch).
+- Website shot: `RawMaterialPlanning/Edit?modelKey=13`, crop of the Delivery Details table (no Lot/Bin column on the website).

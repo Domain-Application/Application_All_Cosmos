@@ -41,18 +41,24 @@ BOOL AcsPickBin(CString& sBin);
 
 // Receiving with the link on - Lot No. (sql/008) and Bin Location (sql/005), required for the GRN.
 // Shows both boxes; fills them from the ticket, a blank Lot No. with the 1st-weigh date yyyyMMdd.
-void AcsShowLotBin(CWnd* pDlg, DB* df, int iType);
+// TRUE when at least one box is shown.
+BOOL AcsShowLotBin(CWnd* pDlg, DB* df, int iType);
 // FALSE with focus on the blank box; else writes API_LOT_NO and API_BIN to df.
 BOOL AcsLotBinOk(CWnd* pDlg, DB* df, int iType);
 
 // Menu command: the bin master screen (code + description, shared IDD_STATUS dialog).
 void AcsAdminBinLocation();
 
-// Two lines for the ticket screen: Ref No / DO No, bin, and what the website accepted.
-CString AcsStatusText(DB* df);
+// Ticket screen: returns the Ref No / DO No lines (plus Bin and Lot unless they have their own boxes);
+// sFlags gets the 1st / 2nd Weight results. One item per line.
+CString AcsStatusText(DB* df, BOOL bLotBinBoxes, CString& sFlags);
 
 // Resends the current ticket (FIRST: 1st weigh, WB/DESPATCH: 2nd weigh); asks first when it was accepted.
-void AcsResendTicket(DB* df);
+void AcsResendTicket(DB* df, BOOL bAskIfAccepted = TRUE);
+
+// Ticket screen "Save" next to the Lot No. / Bin boxes: writes both to the saved ticket (required),
+// then offers a resend for a completed ticket.
+void AcsSaveLotBin(CWnd* pDlg, DB* df);
 
 // Menu command: pick one ticket flagged N, optionally pick a new Ref No / DO No, resend it.
 void AcsResendPending();

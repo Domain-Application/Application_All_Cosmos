@@ -66,6 +66,8 @@ protected:
 	afx_msg void OnPM2WT();
 	afx_msg void OnSetCompleteTicket();
 	afx_msg void OnAcsResend();
+	afx_msg void OnAcsBinPick();
+	afx_msg void OnAcsLotBinSave();
 ;	//}}AFX_MSG
 	DECLARE_MESSAGE_MAP()
 };

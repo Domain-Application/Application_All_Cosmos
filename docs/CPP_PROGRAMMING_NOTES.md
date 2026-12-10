@@ -257,7 +257,7 @@ and dates in the SQL). Proven 2026-11-26 for the Ref No, DO No and resend lists.
 ## `WB.CPP` (AllCosmos part)
 
 `CWb` serves FIRST (menu 16), WB (11) and DESPATCH (12); `IDD_WB` and `IDD_DESPATCH` both carry
-`IDC_ACS_STATUS` (1290) right of Container/Trailer and `IDC_ACS_RESEND` (1291) under "Save complete
+`IDC_ACS_STATUS` (1290) right of Container/Trailer, with `IDC_ACS_BIN` / `IDC_ACS_LOTNO` / `IDC_ACS_LOTBIN_SAVE` (1300) / `IDC_ACS_STATUS2` (1299, the 1st/2nd Weight lines) on `IDD_WB` only (`ShowAcsStatus()` shows them for a receiving ticket, `AcsSaveLotBin()` saves them; `SetTicketField()` also updates `bak[]` so the screen does not ask "update your data?" on close) and `IDC_ACS_RESEND` (1291) under "Save complete
 ticket" in the weight column.
 `ShowAcsStatus()` runs at the end of `ShowInformation()` (every record shown) and after a resend;
 the button is disabled while no ticket is loaded.

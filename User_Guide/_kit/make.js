@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path');
 const B = require('./build');
 const out = process.argv[2] || B.OUT;
 const JOBS = [
-  [() => require('./allcosmos_api')(), 'AllCosmos Link/ALLCOSMOS LINK USER GUIDE.docx'],
+  [() => require('./allcosmos_api')(), 'AllCosmos Link/ALLCOSMOS LINK USER GUIDE_v3.docx'],
 ];
 (async () => {
   for (const [mk, rel] of JOBS) {

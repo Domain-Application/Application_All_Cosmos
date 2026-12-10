@@ -146,19 +146,56 @@ void CWb::ShowInformation()
     ShowAcsStatus();
 }
 
+// Sizes a static to its number of text lines.
+static void FitTextHeight(CWnd* pCtrl, const CString& sText)
+{
+    int nLines = 1;
+    for (int i = 0; i < sText.GetLength(); i++) if (sText[i] == '\n') nLines++;
+    CClientDC dc(pCtrl);
+    CFont* pOld = dc.SelectObject(pCtrl->GetFont());
+    TEXTMETRIC tm;
+    dc.GetTextMetrics(&tm);
+    dc.SelectObject(pOld);
+    CRect r;
+    pCtrl->GetWindowRect(&r);
+    pCtrl->SetWindowPos(NULL, 0, 0, r.Width(), nLines * tm.tmHeight, SWP_NOMOVE | SWP_NOZORDER);
+}
+
 void CWb::ShowAcsStatus()
 {
     BOOL bActive = AcsIsActive(df);
+    BOOL bTicket = bActive && !AcsTicketText(df, "TICKET").IsEmpty();
     AcsShowCtrls(this, bActive, IDC_ACS_STATUS, IDC_ACS_RESEND);
+    GetDlgItem(IDC_ACS_RESEND)->EnableWindow(bTicket);
+    BOOL bBoxes = FALSE;
+    if(GetDlgItem(IDC_ACS_STATUS2)) {   // IDD_WB: Lot / Bin boxes between Ref No and the weigh results
+        bBoxes = AcsShowLotBin(this, df, (bTicket && !AcsIsDespatch(df)) ? 1 : 0);
+        AcsShowCtrls(this, bBoxes, IDC_ACS_STATUS2, IDC_ACS_LOTBIN_SAVE);
+        GetDlgItem(IDC_ACS_LOTBIN_SAVE)->EnableWindow(Status != view__only);
+    }
     if(!bActive) return;
-    CString s = AcsStatusText(df);
+    CString sFlags, s = AcsStatusText(df, bBoxes, sFlags);
+    if(bBoxes) SetDlgItemText(IDC_ACS_STATUS2, sFlags);
+    else if(!sFlags.IsEmpty()) s += "\n" + sFlags;
     SetDlgItemText(IDC_ACS_STATUS, s);
-    GetDlgItem(IDC_ACS_RESEND)->EnableWindow(!s.IsEmpty());
+    FitTextHeight(GetDlgItem(IDC_ACS_STATUS), s);
 }
 
 void CWb::OnAcsResend()
 {
     AcsResendTicket(df);
+    ShowAcsStatus();
+}
+
+void CWb::OnAcsBinPick()
+{
+    CString bin;
+    if(AcsPickBin(bin)) SetDlgItemText(IDC_ACS_BIN, bin);
+}
+
+void CWb::OnAcsLotBinSave()
+{
+    AcsSaveLotBin(this, df);
     ShowAcsStatus();
 }
 
@@ -186,6 +223,8 @@ BEGIN_MESSAGE_MAP(CWb, CParent)
 	ON_BN_CLICKED(IDC_BUTTON6, OnPM2WT)
 	ON_BN_CLICKED(IDC_BUTTON7, OnSetCompleteTicket)
 	ON_BN_CLICKED(IDC_ACS_RESEND, OnAcsResend)
+	ON_BN_CLICKED(IDC_ACS_BIN_PICK, OnAcsBinPick)
+	ON_BN_CLICKED(IDC_ACS_LOTBIN_SAVE, OnAcsLotBinSave)
 
 	//}}AFX_MSG_MAP
 END_MESSAGE_MAP()

@@ -267,7 +267,7 @@ void CIt1::OnAcsPick()
 {
     if(AcsPickRefNo(iType==2, m_acsPick)) {
         SetDlgItemText(IDC_ACS_REFNO, m_acsPick.sRef);
-        if(iType==2) SetDlgItemText(IDC_ACS_ITEM, "Item " + m_acsPick.sItem + ", Despatch Ticket " + m_acsPick.sDespTicket);
+        if(iType==2) SetDlgItemText(IDC_ACS_ITEM, "Item: " + m_acsPick.sItem + "\nDespatch Ticket: " + m_acsPick.sDespTicket);
     }
 }
 
