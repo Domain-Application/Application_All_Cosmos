@@ -220,7 +220,8 @@ Shows the pictures from two cameras (plate or container, depending on the button
 | Transporter | Transport company | Picked from the transporter list |
 | Warehouse | Where the goods go | Picked from the warehouse list |
 | Seals No. From / To | Seal numbers | Typed |
-| Supplier Lot No. | Lot number | Typed |
+| Lot No. | Lot number. Receiving with AllcosmosSystem set up: sent as `lot_no` at Ticket Out (CSL uses it for the GRN) | Receiving with AllcosmosSystem set up: filled with the 1st-weigh date `yyyyMMdd` (e.g. `20261210`), can be changed (max 10), **required**. Despatch: typed, optional (despatch data comes from ROSS) |
+| Bin Location | CSL bin of the received goods (receiving only, shown when AllcosmosSystem is set up and `sql/005` has run) | Picked with "..." from menu 294's list, or typed (max 15); **required**. Sent as `bin_location` at Ticket Out |
 | Remarks | Free text | Typed |
 | Container, Trailer | Container number and trailer | Container filled by the program, trailer picked from the trailer list |
 | AllCosmos Ref No (DO No in despatch) | The AllcosmosSystem purchase-order Ref No (receiving) or delivery-order DO No (despatch) of this lorry. In despatch one line is Despatch Ticket + DO No + Item: one DO can carry several items, each weighed on its own; the picked Item and Despatch Ticket show next to the box | Picked from the AllCosmos list with the "..." button, or typed; optional. A typed DO is sent only when it has exactly one open line, otherwise the operator picks the line with Resend. Sent to AllcosmosSystem when the weight is saved ([2.8](#28-integrations)) |
@@ -230,7 +231,7 @@ Shows the pictures from two cameras (plate or container, depending on the button
 | Supplier Weight (Buyer Weight in despatch) | The other party's net weight | Typed |
 | Date / Time | Time in | Automatic |
 
-**Buttons.** **Save** stores the first weight. **Re-Capture** takes new photos. Closing the window asks "Exit" with the title "Confirm it ?".
+**Buttons.** **Save** stores the first weight; for receiving with AllcosmosSystem set up it stops with "Lot No. is required for receiving: CSL cannot make the GRN without it." (or "Bin Location is required ...") while that box is blank. **Re-Capture** takes new photos. Closing the window asks "Exit" with the title "Confirm it ?".
 
 ### Second-weight screen
 
@@ -244,6 +245,7 @@ Same boxes as the first-weight screen, plus the second weight, the net weight an
 | Nett Wt. (kg) | Net weight | Calculated, see [1.6](#16-where-does-this-number-come-from) |
 | Supplier Wt (kg) | The other party's weight | Typed earlier |
 | Variance (kg) | Net weight minus supplier weight | Calculated |
+| Lot No., Bin Location (receiving) | As on the first-weight screen | Carried from the first weight and can be changed; both **required** before Save. A ticket weighed in without a Lot No. gets its 1st-weigh date |
 
 **Buttons.** **Save** completes the ticket. **Re-Capture** takes new photos.
 
@@ -1270,7 +1272,7 @@ Report files are read from the program folder (`m_ReportFolder` is empty); repor
 | Ticket changes | Library file-change log tables (`fc_*`) | Before and after record | `fc_wb`, `fc_wbdata`, `fc_despatch`, `fc_dbdata`, `fc_lorry` | Library |
 | First weight saved, receiving (`CSecurity::OnFirstWt`, `IT1.CPP`) | AllcosmosSystem `POST <API_URL>/api/ticketin`, HTTP Basic sent by the program (`AcsWeighbridgeApi.cpp`, `AcsTicketMapping.cpp`) | `ref_no` (`API_REF_NO`), `ticket_no`, `lorry_no`, `date_in` | `AcsApiRequestLog`, `AcsApiResponseLog` | Only `isSuccess: true` counts (the site answers HTTP 200 even for errors); the flag `API_IN_OK` becomes `Y` or `N`, the message is shown once and written to `status<yymmdd>.trc`; the weighing is never blocked |
 | First weight saved, despatch | `.../api/dotimein` | `despatch_ticket_no` (`API_DESP_TICKET`), `do_no` (`API_REF_NO`), `item_code` (`API_ITEM_CODE`), `date_in` | same | same; a typed DO with more than one open line in `V_ACS_DESPATCH_DO` is not sent (`API_IN_OK` = `N`) |
-| Second weight saved, receiving (`CSecurity::OnSecond`, `IT2.CPP`) | `.../api/ticketout`; Ticket In is sent first if it was never accepted | `ticket_no`, `date_out`, `received_qty`, `weighbridge_qty`, `supplier_delivery_qty` (kg divided by the PO unit, KG or MT only), `bin_location` (`API_BIN`, when not blank) | same | Unknown unit or blank Ref No: not sent, `API_OUT_OK` = `N` |
+| Second weight saved, receiving (`CSecurity::OnSecond`, `IT2.CPP`) | `.../api/ticketout`; Ticket In is sent first if it was never accepted | `ticket_no`, `date_out`, `received_qty`, `weighbridge_qty`, `supplier_delivery_qty` (kg divided by the PO unit, KG or MT only), `bin_location` (`API_BIN`), `lot_no` (`LOTNO`), each when not blank | same | Unknown unit or blank Ref No: not sent, `API_OUT_OK` = `N` |
 | Second weight saved, despatch | `.../api/dotimeout`; DO Time In first if needed | `despatch_ticket_no`, `do_no`, `item_code`, `date_out`, `actual_weight` (net kg / 1000 of this item), `actual_unit` `MT` | same | Out is not sent if that In fails; **Resend to AllCosmos** (ticket screens) and menu **39 AllCosmos Resend Pending Tickets** repeat the same calls |
 
 A ticket without a Ref No / DO No is not sent, and nothing is sent while `profile.API_URL` is blank. The API is specified by James Toh's *AllcosmosSystem - Weighbridge Integration Guide* and the Postman collection *AllcosmosSystem - Weighbridge API (Normal Cases)* (`docs/allcosmos-spec/`); the pick lists come from `V_ACS_RECEIVING_REF` and `V_ACS_DESPATCH_DO` (one row per Despatch Ticket + DO No + Item). The weighbridge-only field DO Qty is not part of it. Details: `docs/ALLCOSMOS_API_INTEGRATION.md`.

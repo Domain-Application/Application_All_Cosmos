@@ -49,6 +49,7 @@ protected:
     virtual void OnCancel();
 	afx_msg void OnSnapshots();
 	afx_msg void OnAcsPick();
+	afx_msg void OnAcsBinPick();
 	//}}AFX_MSG
     DECLARE_MESSAGE_MAP()
 };

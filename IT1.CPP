@@ -45,6 +45,7 @@ BEGIN_MESSAGE_MAP(CIt1, CFEdit)
     ON_WM_TIMER()
 	ON_BN_CLICKED(IDC_SNAPSHOTS, OnSnapshots)
 	ON_BN_CLICKED(IDC_ACS_PICK, OnAcsPick)
+	ON_BN_CLICKED(IDC_ACS_BIN_PICK, OnAcsBinPick)
 	//}}AFX_MSG_MAP
 END_MESSAGE_MAP()
 
@@ -73,6 +74,7 @@ void CIt1::DoOK()
 {
 	ReplaceRecord();
     if (IsSaveConditionOk(df)==0) return;
+    if(!AcsLotBinOk(this, df, iType)) return;
 
     if(AcsIsActive(df)) {
         CString ref;
@@ -115,6 +117,7 @@ BOOL CIt1::OnInitDialog()
     else if(iType==2) {
         SetDlgItemText(IDC_ACS_REFNO_LABEL, "AllCosmos DO No.");
     }
+    AcsShowLotBin(this, df, iType);
 
     CheckRadioButton( IDC_RADIO1, IDC_RADIO2, IDC_RADIO1);
     m_tt = df->dat[TT];
@@ -266,6 +269,12 @@ void CIt1::OnAcsPick()
         SetDlgItemText(IDC_ACS_REFNO, m_acsPick.sRef);
         if(iType==2) SetDlgItemText(IDC_ACS_ITEM, "Item " + m_acsPick.sItem + ", Despatch Ticket " + m_acsPick.sDespTicket);
     }
+}
+
+void CIt1::OnAcsBinPick()
+{
+    CString bin;
+    if(AcsPickBin(bin)) SetDlgItemText(IDC_ACS_BIN, bin);
 }
 
 void CIt1::LoadImages()

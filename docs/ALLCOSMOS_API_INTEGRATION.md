@@ -10,7 +10,7 @@ those four APIs offer and nothing more (no cancel, no units other than KG/MT).
 | Weighing | Moment in the app | API | Body |
 |---|---|---|---|
 | Receiving, 1st weigh | `CSecurity::OnFirstWt()` after `AddNew()` on FIRST (IT1.CPP) | `POST /api/ticketin` | `ref_no`, `ticket_no`, `lorry_no`, `date_in` |
-| Receiving, 2nd weigh | `CSecurity::OnSecond()` after the ticket is saved to WB and the lines moved (IT2.CPP) | `POST /api/ticketout` | `ticket_no`, `date_out`, `received_qty`, `weighbridge_qty`, `supplier_delivery_qty` |
+| Receiving, 2nd weigh | `CSecurity::OnSecond()` after the ticket is saved to WB and the lines moved (IT2.CPP) | `POST /api/ticketout` | `ticket_no`, `date_out`, `received_qty`, `weighbridge_qty`, `supplier_delivery_qty`, `bin_location`, `lot_no` |
 | Despatch, 1st weigh | as receiving, FIRST with `[Print Counter]` = 2 | `POST /api/dotimein` | `despatch_ticket_no`, `do_no`, `item_code`, `date_in` |
 | Despatch, 2nd weigh | as receiving, saved to DESPATCH | `POST /api/dotimeout` | `despatch_ticket_no`, `do_no`, `item_code`, `date_out`, `actual_weight`, `actual_unit` |
 
@@ -30,8 +30,8 @@ The weighing is always saved first. The call comes after it and never stops the 
 | `supplier_delivery_qty` | Supplier Wt `SWT` (`m[0]`) |
 | (all three receiving quantities) | kg divided by the PO unit: KG ÷ 1, MT ÷ 1000. Any other unit: not sent, ticket flagged N |
 | `actual_weight` / `actual_unit` | Nett kg `m[11]` ÷ 1000 / `"MT"`. The website's Unit master has no KG (UAT: BTL, EA, LITRE, MT, PACK, PC), so a `"KG"` line is refused. |
-| `bin_location` | `API_BIN` (sql/005): picked or typed on the receiving 2nd-weigh screen (max 15), from the `ACS_BIN_LOCATION` list support fills per site. Sent only when not blank. The website has no bin master (its "Location" is the Site), so the list is local until the website syncs CSL bins. `BIN` stays the prime-mover yard bin. |
-| `lot_no` | Not sent. `LOTNO` holds the supplier D/O No., not what the API means. Without it the website uses the weigh-out date for the GRN. |
+| `bin_location` | `API_BIN` (sql/005): picked or typed on the receiving 1st-weigh screen, can be changed at the 2nd weigh (max 15, required), from the `ACS_BIN_LOCATION` list support fills per site. Sent only when not blank. The website has no bin master (its "Location" is the Site), so the list is local until the website syncs CSL bins. `BIN` stays the prime-mover yard bin. |
+| `lot_no` | `LOTNO` ("Lot No." on both weigh screens). Receiving: filled with the 1st-weigh date `yyyyMMdd` (`TIMEIN`), can be changed (max 10: `WB.LOTNO` is varchar(10)), required. Sent when not blank. |
 
 The PO unit (`API_UNIT`) comes with the Ref No from the pick list. If the Ref No was typed, the
 unit is looked up in `V_ACS_RECEIVING_REF` at Ticket Out.
@@ -73,11 +73,18 @@ the Ref No / DO No, the bin, and "Accepted / NOT accepted / Not sent" for each w
 - A receiving ticket with a blank bin offers the bin pick list before sending.
 - Success shows the website's full reply, so the operator also sees the GRN / Confirm DO result.
 
-## 2nd weigh
+## Lot No. and Bin Location (receiving)
 
-The 2nd-weigh screen shows the ticket's AllCosmos Ref No / DO No read-only. Receiving also has
-**Bin Location** ("..." = pick list). Save with a Ref No but no bin asks "Save anyway?"; the bin
-can be added later with Resend on the ticket screen.
+CSL needs both for the GRN (users' request, 2026-12-10), so the operator keys them at the 1st weigh:
+
+- **Lot No.** is filled with the 1st-weigh date as `yyyyMMdd` (ticket in on 10/12/2026 = `20261210`)
+  and can be changed. **Bin Location** is picked with "..." or typed.
+- Both are required: Save stops with "Lot No. is required for receiving: CSL cannot make the GRN
+  without it." (or "Bin Location ...") and puts the cursor in the blank box.
+- The 2nd-weigh screen shows both again (editable, still required) next to the read-only Ref No.
+  A lorry weighed in before this version gets its 1st-weigh date as Lot No.
+- Despatch: no Lot No. / Bin required (despatch data comes from ROSS); the Bin box is hidden.
+- Only when the link is on (`profile.API_URL` set, sql/002 run); the Bin also needs sql/005.
 
 ## Set-up
 
@@ -95,8 +102,8 @@ can be added later with Resend on the ticket screen.
    shows only Delivery Date = today (James's query). The 1st-weigh screen shows the picked Item
    and Despatch Ticket next to the DO No; the 2nd-weigh screen shows "DO No / Item".
 5. Run `sql/005`, then enter the site's CSL bin codes in **Table > 29 More Master Setup > 294 Set
-   AllCosmos Bin Location** (code max 15 + description). Until `API_BIN` exists the 2nd-weigh
-   screen hides the bin box.
+   AllCosmos Bin Location** (code max 15 + description). Until `API_BIN` exists the weigh
+   screens hide the bin box.
 6. Run `sql/007` (Despatch Ticket + Item on FIRST/WB/DESPATCH) and run `sql/004` again (new DO
    list) **before** installing the `menu.exe` of 2026-12-04: its DO list reads `ITEM_CODE` from the
    new view. The website has refused a DO Time In / Time Out without `despatch_ticket_no` and

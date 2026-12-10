@@ -228,6 +228,8 @@ BOOL AcsSendOut(DB* df)
     AcsJsonNumber(f, "supplier_delivery_qty", m[0] / dKg);
     CString sBin = TicketText(df, "API_BIN");
     if (!sBin.IsEmpty()) AcsJsonString(f, "bin_location", sBin);
+    CString sLot = TicketText(df, "LOTNO");
+    if (!sLot.IsEmpty()) AcsJsonString(f, "lot_no", sLot);
     return Post(df, "API_OUT_OK", szWhat, "ticketout", f);
 }
 
@@ -311,6 +313,65 @@ BOOL AcsPickBin(CString& sBin)
     dlg.m_sql = "select CODE [Bin Location], isnull(DESCRIPTION, '') [Description] from ACS_BIN_LOCATION order by CODE";
     if (dlg.DoModal() != IDOK || dlg.m_pick1.IsEmpty()) return FALSE;
     sBin = dlg.m_pick1;
+    return TRUE;
+}
+
+static const UINT idLotNo = IDC_EDIT1 + LOTNO - 1;   // CFEdit binds IDC_EDITn to field n
+
+// Receiving with the link on: Lot No. and Bin Location are typed at the weigh and required (GRN).
+static BOOL NeedsLotBin(DB* df, int iType)
+{
+    return iType == 1 && AcsIsActive(df);
+}
+
+// yyyyMMdd of the 1st weigh: TIMEIN of the saved row, today while the row is not saved yet.
+static CString DefaultLotNo(DB* df)
+{
+    CString s;
+    s.Format("select isnull(min(convert(varchar(8), TIMEIN, 112)), '') from [%s] where TICKET = %s",
+        df->name, (LPCTSTR)SqlQuote(Ticket(df)));
+    CString sDate = Trimmed(SqlText(s));
+    return sDate.IsEmpty() ? CTime::GetCurrentTime().Format("%Y%m%d") : sDate;
+}
+
+void AcsShowLotBin(CWnd* pDlg, DB* df, int iType)
+{
+    BOOL bNeeds = NeedsLotBin(df, iType);
+    BOOL bBin = bNeeds && AcsHasBin(df);
+    AcsShowCtrls(pDlg, bBin, IDC_ACS_BIN_LABEL, IDC_ACS_BIN, IDC_ACS_BIN_PICK);
+    if (!bNeeds) return;
+    ((CEdit*)pDlg->GetDlgItem(idLotNo))->LimitText(10);   // WB.LOTNO is varchar(10)
+    if (Trimmed(df->dat[LOTNO]).IsEmpty()) {
+        CString sLot = DefaultLotNo(df);
+        lset(df->dat[LOTNO], sLot);
+        pDlg->SetDlgItemText(idLotNo, sLot);
+    }
+    if (bBin) {
+        ((CEdit*)pDlg->GetDlgItem(IDC_ACS_BIN))->LimitText(15);
+        pDlg->SetDlgItemText(IDC_ACS_BIN, TicketText(df, "API_BIN"));
+    }
+}
+
+static BOOL Required(CWnd* pDlg, UINT id, const char* szName, CString& sText)
+{
+    pDlg->GetDlgItemText(id, sText);
+    sText.TrimLeft();
+    sText.TrimRight();
+    if (!sText.IsEmpty()) return TRUE;
+    pDlg->MessageBox(CString(szName) + " is required for receiving: CSL cannot make the GRN without it.",
+                     "AllCosmos", MB_ICONWARNING);
+    pDlg->GetDlgItem(id)->SetFocus();
+    return FALSE;
+}
+
+BOOL AcsLotBinOk(CWnd* pDlg, DB* df, int iType)
+{
+    if (!NeedsLotBin(df, iType)) return TRUE;
+    CString sLot, sBin;
+    if (!Required(pDlg, idLotNo, "Lot No.", sLot)) return FALSE;
+    if (!AcsHasBin(df)) return TRUE;
+    if (!Required(pDlg, IDC_ACS_BIN, "Bin Location", sBin)) return FALSE;
+    lset(df, "API_BIN", sBin);
     return TRUE;
 }
 

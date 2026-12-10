@@ -183,6 +183,13 @@ Turns a FIRST / WB / DESPATCH row into the four calls. The API module knows noth
   ticket puts the flag back to `Y` (`Outcome()` always writes Y/N, but the website still holds
   the accepted data). The success box shows `s_sLastReply` (set in `Outcome()`), so the GRN /
   Confirm DO part of the reply is seen.
+- Lot No. + Bin (receiving, link on; `NeedsLotBin()`): `AcsShowLotBin()` fills a blank `LOTNO`
+  with `DefaultLotNo()` = `convert(varchar(8), TIMEIN, 112)` of the saved FIRST row, or today
+  while IT1's row is not saved yet, and limits it to 10 (`WB` / `DESPATCH.LOTNO` are varchar(10),
+  finding 8). `AcsLotBinOk()` runs after `ReplaceRecord()` (so `LOTNO` is already in `dat[]`),
+  refuses a blank Lot No. or Bin (bin only when `AcsHasBin()`), and `lset`s `API_BIN`. The
+  control ID is `IDC_EDIT1 + LOTNO - 1` (CFEdit binds `IDC_EDITn` to field n).
+- `lot_no` comes from `LOTNO` at Ticket Out, sent only when not blank.
 - `bin_location` comes from `API_BIN`, sent only when not blank. `AcsHasBin()` = active and
   sql/005 run; every bin control is hidden without it. `AcsPickBin()` lists `ACS_BIN_LOCATION`.
 - `AcsAdminBinLocation()` (menu 294) opens `ACS_BIN_LOCATION` on first use, not in
@@ -223,6 +230,10 @@ and dates in the SQL). Proven 2026-11-26 for the Ref No, DO No and resend lists.
   not bind them; `OnOK` copies the text to `API_REF_NO` by name. Hidden when `AcsIsActive()` is false.
 - The PO unit from the pick list is kept only while the text still equals the picked Ref No
   (`m_acsPick`, `AcsSetRef()`); the same holds for a despatch line's Item and Despatch Ticket.
+- Lot No. (`IDC_EDIT18` = `LOTNO`) and the bin box (`IDC_ACS_BIN*`, same IDs as IT2) sit in one
+  column right of Seals / Remarks (Remarks shortened to 150 DLU, "Prime Mover" group box moved
+  down 3 DLU to clear the bin row). `AcsShowLotBin()` in `OnInitDialog`, `AcsLotBinOk()` in `DoOK`
+  right after `IsSaveConditionOk()`, before the blank Ref No question.
 - `IDC_ACS_ITEM` (1292, static, right of "...") shows "Item …, Despatch Ticket …" after a
   despatch pick. It is not cleared when the operator then types another DO: the typed DO is
   resolved again at send time (`AddDespatchKeys()`).
@@ -238,8 +249,9 @@ and dates in the SQL). Proven 2026-11-26 for the Ref No, DO No and resend lists.
   `AcsSendOut()` is not reached. On a test PC, post `IDCANCEL` to the hidden "Printing now..."
   window; on a site, Resend covers the ticket.
 - `IDC_ACS_REFNO` (read-only), `IDC_ACS_BIN` / `IDC_ACS_BIN_PICK` / `IDC_ACS_BIN_LABEL` (1287-1289)
-  sit right of Container/Trailer. `AcsBinIsOk()` runs after `IsSaveConditionOk()` and writes
-  `API_BIN` into `df` (FIRST); `OnSecond()`'s `fetch()` copies it to WB by name before `AddNew()`.
+  sit right of Container/Trailer. Lot No. is `IDC_EDIT18` (`LOTNO`, label was "D/O No." before
+  2026-12-10). `AcsShowLotBin()` / `AcsLotBinOk()` as in IT1; the bin is written into `df` (FIRST)
+  and `OnSecond()`'s `fetch()` copies it and `LOTNO` to WB by name before `AddNew()`.
 
 ## `WB.CPP` (AllCosmos part)
 

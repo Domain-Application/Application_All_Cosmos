@@ -118,7 +118,7 @@ void CIt2::DoOK()
 	ReplaceRecord();
 
     if (IsSaveConditionOk(df)==0) return;
-    if(!AcsBinIsOk()) return;
+    if(!AcsLotBinOk(this, df, iType)) return;
     int key = GetCheckedRadioButton(IDC_RADIO1,IDC_RADIO2);
     ((CMenuApp*)AfxGetApp())->SetPushPlateno2("");
     if(program4 == 1) {
@@ -177,38 +177,15 @@ BOOL CIt2::OnInitDialog()
                   // EXCEPTION: OCX Property Pages should return FALSE
 }
 
-// Ref No / DO No from the 1st weigh (read-only); Bin Location for receiving only.
+// Ref No / DO No from the 1st weigh (read-only); Lot No. + Bin Location for receiving.
 void CIt2::ShowAcsFields()
 {
     BOOL bActive = AcsIsActive(df);
-    BOOL bBin = bActive && iType==1 && AcsHasBin(df);
     AcsShowCtrls(this, bActive, IDC_ACS_REFNO_LABEL, IDC_ACS_REFNO);
-    AcsShowCtrls(this, bBin, IDC_ACS_BIN_LABEL, IDC_ACS_BIN, IDC_ACS_BIN_PICK);
+    AcsShowLotBin(this, df, iType);
     if(!bActive) return;
     if(iType==2) SetDlgItemText(IDC_ACS_REFNO_LABEL, "AllCosmos DO No.");
     SetDlgItemText(IDC_ACS_REFNO, AcsRefText(df));
-    if(bBin) {
-        ((CEdit*)GetDlgItem(IDC_ACS_BIN))->LimitText(15);
-        SetDlgItemText(IDC_ACS_BIN, AcsTicketText(df, "API_BIN"));
-    }
-}
-
-// CSL refuses a GRN without a bin; the operator may still save and add it later with Resend.
-BOOL CIt2::AcsBinIsOk()
-{
-    if(iType!=1 || !AcsHasBin(df)) return TRUE;
-    CString ref, bin;
-    GetDlgItemText(IDC_ACS_REFNO, ref);
-    GetDlgItemText(IDC_ACS_BIN, bin);
-    ref.TrimLeft(); ref.TrimRight();
-    bin.TrimLeft(); bin.TrimRight();
-    if(!ref.IsEmpty() && bin.IsEmpty() && MessageBox("Bin Location is blank. CSL needs it for the GRN.\n\nSave anyway? It can be added later with Resend to AllCosmos on the ticket.",
-                                                     "AllCosmos", MB_YESNO | MB_ICONQUESTION) != IDYES) {
-        GetDlgItem(IDC_ACS_BIN)->SetFocus();
-        return FALSE;
-    }
-    lset(df, "API_BIN", bin);
-    return TRUE;
 }
 
 void CIt2::OnAcsBinPick()

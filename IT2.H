@@ -26,7 +26,6 @@ public:
      virtual void ReplaceSubGrid(long rec,long irec,CMSFlexGrid *m_grid,DB *sub,int IdxItem);
      virtual void OnDblClickMsflexgrid1();
      void ShowAcsFields();
-     BOOL AcsBinIsOk();
      void DoOK();
 // Dialog Data
      //{{AFX_DATA(CIt2)
