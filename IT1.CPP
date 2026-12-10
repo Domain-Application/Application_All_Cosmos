@@ -108,6 +108,7 @@ BOOL CIt1::OnInitDialog()
         t = "Despatch Weighing";
 		SetDlgItemText( StaticId(CUST), "Customer");
 		SetDlgItemText( StaticId(SWT), "Buyer Weight");
+		SetDlgItemText( IDC_ACS_SUPLOT_LABEL, "Buyer Lot No.");
     }
 	SetDlgItemText( IDC_TITLE, t);
 

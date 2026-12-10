@@ -346,6 +346,7 @@
 #define IDC_ACS_LOTNO_LABEL             1298
 #define IDC_ACS_STATUS2                 1299
 #define IDC_ACS_LOTBIN_SAVE             1300
+#define IDC_ACS_SUPLOT_LABEL            1301
 #define IDC_BAL                         2131
 #define ID_BACK                         32839
 #define ID_EXIT                         32840
